@@ -41,7 +41,7 @@
 
   const EMOJI_MAP = window.EMOJI_MAP || {};
   const EMOJI_REGEX =
-    /(?:[#*0-9]\uFE0F?\u20E3|[©®]\uFE0F?|\u2122\uFE0F?|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|\p{Extended_Pictographic})(?:\uFE0F|\u200D(?:\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
+    /(?:[#*0-9]\uFE0F?\u20E3|[©®]\uFE0F?|\u2122\uFE0F?|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
 
   function toCodePoint(unicode) {
     const codePoints = [];
