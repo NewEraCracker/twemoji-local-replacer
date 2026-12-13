@@ -39,35 +39,44 @@
     (document.head || document.documentElement).appendChild(styleEl);
   }
 
-  // Lazy emoji data loader. The chunks are plain scripts that assign window.EMOJI_MAP,
-  // so the map is read only after all imports have resolved.
+  // Lazy emoji data loader. Fetches JSON chunks with two workers and merges
+  // them into a null-prototype map, exposing EMOJI_MAP only once all succeed.
   let EMOJI_MAP = null;
   let emojiMapPromise = null;
 
   function ensureEmojiMap() {
     if (EMOJI_MAP) return Promise.resolve(EMOJI_MAP);
     if (!emojiMapPromise) {
-      const urls = [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
-        chrome.runtime.getURL(`src/emoji_data_${i}.js`)
+      const merged = Object.create(null);
+      const queue = [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
+        chrome.runtime.getURL(`src/emoji_data_${i}.json`)
       );
+      const controller = new AbortController();
+      let firstError = null;
       const worker = async () => {
-        while (urls.length > 0) {
-          const url = urls.shift();
-          await import(url);
-          if (urls.length > 0) {
-            await new Promise((r) => setTimeout(r, 50));
+        try {
+          while (queue.length > 0 && !controller.signal.aborted) {
+            const url = queue.shift();
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) {
+              throw new Error(`Failed to load ${url}: ${res.status}`);
+            }
+            Object.assign(merged, await res.json());
+            if (queue.length > 0) await new Promise((r) => setTimeout(r, 0));
           }
+        } catch (err) {
+          if (!firstError) firstError = err;
+          controller.abort();
         }
       };
-      emojiMapPromise = Promise.all([worker(), worker()])
-        .then(() => {
-          EMOJI_MAP = window.EMOJI_MAP || {};
-          return EMOJI_MAP;
-        })
-        .catch((err) => {
-          emojiMapPromise = null; // allow a retry on the next call
-          throw err;
-        });
+      emojiMapPromise = Promise.allSettled([worker(), worker()]).then(() => {
+        if (firstError) {
+          emojiMapPromise = null; // safe to retry: no workers are still running
+          throw firstError;
+        }
+        EMOJI_MAP = merged;
+        return EMOJI_MAP;
+      });
     }
     return emojiMapPromise;
   }
