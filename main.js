@@ -136,6 +136,9 @@
     }
   }
 
+  // WeakSet to track nodes already scheduled for replacement
+  const pendingNodes = new WeakSet();
+
   function parseNode(rootNode) {
     if (!rootNode) return;
 
@@ -169,7 +172,6 @@
     });
 
     const nodesToReplace = [];
-    const pendingNodes = new WeakSet(); // WeakSet to track nodes already scheduled for replacement
 
     while (walker.nextNode()) {
       if (!pendingNodes.has(walker.currentNode)) {
@@ -182,7 +184,8 @@
 
     ensureEmojiMap()
       .then(() => nodesToReplace.forEach(replaceEmojiInNode))
-      .catch((err) => console.warn("Emoji data failed to load:", err));
+      .catch((err) => console.warn("Emoji data failed to load:", err))
+      .finally(() => nodesToReplace.forEach((node) => pendingNodes.delete(node)));
   }
 
   function collectTargets(mutations) {
