@@ -90,45 +90,53 @@
   }
 
   function replaceEmojiInNode(textNode) {
-    if (!textNode.parentNode) return; // node was removed while the map was loading
+    const parent = textNode.parentNode;
+    if (!parent) return; // node was removed while the map was loading
 
     const text = textNode.nodeValue;
+    if (!text) return;
+
     EMOJI_REGEX.lastIndex = 0;
 
-    const parent = textNode.parentNode;
     const compact = isCompactContext(parent);
-    const frag = document.createDocumentFragment();
+    let frag = null;
     let lastIndex = 0;
     let match;
-    let replaced = false;
 
     while ((match = EMOJI_REGEX.exec(text)) !== null) {
-      const matchText = match[0];
-      const offset = match.index;
-
-      if (offset > lastIndex) {
-        frag.appendChild(document.createTextNode(text.slice(lastIndex, offset)));
+      if (match[0].length === 0) {
+        EMOJI_REGEX.lastIndex++;
+        continue;
       }
 
+      const matchText = match[0];
       const codePoint = toCodePoint(matchText);
       const b64 = getEmojiData(codePoint);
 
       if (b64) {
-        replaced = true;
+        if (!frag) frag = document.createDocumentFragment();
+
+        const offset = match.index;
+        if (offset > lastIndex) {
+          frag.appendChild(
+            document.createTextNode(text.slice(lastIndex, offset)),
+          );
+        }
+
         const img = document.createElement("img");
         img.alt = matchText;
-        img.className = compact ? "twemoji-img twemoji-compact" : "twemoji-img";
+        img.className = compact
+          ? "twemoji-img twemoji-compact"
+          : "twemoji-img";
         img.dataset.twemojiImg = "true";
         img.src = b64;
         frag.appendChild(img);
-      } else {
-        frag.appendChild(document.createTextNode(matchText));
-      }
 
-      lastIndex = EMOJI_REGEX.lastIndex;
+        lastIndex = EMOJI_REGEX.lastIndex;
+      }
     }
 
-    if (replaced) {
+    if (frag) {
       if (lastIndex < text.length) {
         frag.appendChild(document.createTextNode(text.slice(lastIndex)));
       }
