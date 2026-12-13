@@ -169,8 +169,13 @@
     });
 
     const nodesToReplace = [];
+    const pendingNodes = new WeakSet(); // WeakSet to track nodes already scheduled for replacement
+
     while (walker.nextNode()) {
-      nodesToReplace.push(walker.currentNode);
+      if (!pendingNodes.has(walker.currentNode)) {
+        pendingNodes.add(walker.currentNode);
+        nodesToReplace.push(walker.currentNode);
+      }
     }
 
     if (nodesToReplace.length === 0) return;
@@ -201,7 +206,7 @@
 
   function start() {
     injectCSS();
-    parseNode(document.body);
+    parseNode(document.documentElement);
 
     let timer = null;
     let pending = [];
@@ -217,9 +222,11 @@
       }, 100);
     });
 
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
+    // Simplified observer setup using document.documentElement directly
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true
+    });
   }
 
   if (document.readyState === "loading") {
