@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Twitter Twemoji Local Replacer",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "A native Twemoji replacement plugin based on embedded Base64.",
   "icons": {
     "16": "src/icon-16.png",
@@ -34,7 +34,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "src/emoji_data_*.js"
+        "src/emoji_data_*.json"
       ],
       "matches": [
         "https://twitter.com/*",
