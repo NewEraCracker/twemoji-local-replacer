@@ -50,7 +50,16 @@
       const urls = [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
         chrome.runtime.getURL(`src/emoji_data_${i}.js`)
       );
-      emojiMapPromise = Promise.all(urls.map((url) => import(url)))
+      const worker = async () => {
+        while (urls.length > 0) {
+          const url = urls.shift();
+          await import(url);
+          if (urls.length > 0) {
+            await new Promise((r) => setTimeout(r, 50));
+          }
+        }
+      };
+      emojiMapPromise = Promise.all([worker(), worker()])
         .then(() => {
           EMOJI_MAP = window.EMOJI_MAP || {};
           return EMOJI_MAP;
