@@ -71,19 +71,19 @@ emoji_map = {}
 print(f"SVG image directory: {SVG_DIR}")
 print("Reading and converting SVG to a Base64 dictionary...")
 raw_count = 0
-for filename in os.listdir(SVG_DIR):
+for filename in sorted(os.listdir(SVG_DIR)):
     if filename.endswith(".svg"):
         raw_count += 1
         raw_cp = filename[:-4].lower()
         file_path = os.path.join(SVG_DIR, filename)
         with open(file_path, "rb") as f:
-            b64_str = "data:image/svg+xml;base64," + base64.b64encode(f.read()).decode(
-                "utf-8"
-            )
+            b64_str = "data:image/svg+xml;base64," + base64.b64encode(
+                f.read()
+            ).decode("utf-8")
             emoji_map[raw_cp] = b64_str
-            emoji_map[raw_cp.replace("-fe0f", "")] = b64_str
-            if not raw_cp.endswith("-fe0f"):
-                emoji_map[raw_cp + "-fe0f"] = b64_str
+            no_fe = raw_cp.replace("-fe0f", "")
+            if no_fe != raw_cp:
+                emoji_map.setdefault(no_fe, b64_str)
 
 print(f"Successfully converted {raw_count} SVG files.")
 
@@ -93,13 +93,10 @@ chunk_size = math.ceil(len(items) / NUM_CHUNKS)
 
 for i in range(NUM_CHUNKS):
     chunk_items = dict(items[i * chunk_size : (i + 1) * chunk_size])
-    file_name = f"emoji_data_{i + 1}.js"
+    file_name = f"emoji_data_{i + 1}.json"
     file_path = os.path.join(SRC_OUTPUT_DIR, file_name)
-    chunk_json = json.dumps(chunk_items, separators=(",", ":"))
     with open(file_path, "w", encoding="utf-8") as f:
-        f.write(
-            f"window.EMOJI_MAP = Object.assign(window.EMOJI_MAP || {{}}, {chunk_json});\n"
-        )
+        json.dump(chunk_items, f, separators=(",", ":"))
 
 print(f"Split EMOJI_MAP into {NUM_CHUNKS} files in src/ directory.")
 print(f"Output directory: {OUTPUT_DIR}")
