@@ -39,7 +39,30 @@
     (document.head || document.documentElement).appendChild(styleEl);
   }
 
-  const EMOJI_MAP = window.EMOJI_MAP || {};
+  // Lazy emoji data loader. The chunks are plain scripts that assign window.EMOJI_MAP,
+  // so the map is read only after all imports have resolved.
+  let EMOJI_MAP = null;
+  let emojiMapPromise = null;
+
+  function ensureEmojiMap() {
+    if (EMOJI_MAP) return Promise.resolve(EMOJI_MAP);
+    if (!emojiMapPromise) {
+      const urls = [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
+        chrome.runtime.getURL(`src/emoji_data_${i}.js`)
+      );
+      emojiMapPromise = Promise.all(urls.map((url) => import(url)))
+        .then(() => {
+          EMOJI_MAP = window.EMOJI_MAP || {};
+          return EMOJI_MAP;
+        })
+        .catch((err) => {
+          emojiMapPromise = null; // allow a retry on the next call
+          throw err;
+        });
+    }
+    return emojiMapPromise;
+  }
+
   const EMOJI_REGEX =
     /(?:[#*0-9]\uFE0F?\u20E3|[©®]\uFE0F?|\u2122\uFE0F?|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
 
@@ -52,9 +75,10 @@
   }
 
   function getEmojiData(codePoint) {
-    if (EMOJI_MAP[codePoint]) return EMOJI_MAP[codePoint];
+    const map = EMOJI_MAP || {};
+    if (map[codePoint]) return map[codePoint];
     const noFe = codePoint.replace(/-fe0f/g, "");
-    if (EMOJI_MAP[noFe]) return EMOJI_MAP[noFe];
+    if (map[noFe]) return map[noFe];
     return null;
   }
 
@@ -63,6 +87,53 @@
     return !!parent.closest(
       '[role="option"], [role="listbox"], [role="gridcell"], [role="dialog"], [data-testid="emojiPicker"]',
     );
+  }
+
+  function replaceEmojiInNode(textNode) {
+    if (!textNode.parentNode) return; // node was removed while the map was loading
+
+    const text = textNode.nodeValue;
+    EMOJI_REGEX.lastIndex = 0;
+
+    const parent = textNode.parentNode;
+    const compact = isCompactContext(parent);
+    const frag = document.createDocumentFragment();
+    let lastIndex = 0;
+    let match;
+    let replaced = false;
+
+    while ((match = EMOJI_REGEX.exec(text)) !== null) {
+      const matchText = match[0];
+      const offset = match.index;
+
+      if (offset > lastIndex) {
+        frag.appendChild(document.createTextNode(text.slice(lastIndex, offset)));
+      }
+
+      const codePoint = toCodePoint(matchText);
+      const b64 = getEmojiData(codePoint);
+
+      if (b64) {
+        replaced = true;
+        const img = document.createElement("img");
+        img.alt = matchText;
+        img.className = compact ? "twemoji-img twemoji-compact" : "twemoji-img";
+        img.dataset.twemojiImg = "true";
+        img.src = b64;
+        frag.appendChild(img);
+      } else {
+        frag.appendChild(document.createTextNode(matchText));
+      }
+
+      lastIndex = EMOJI_REGEX.lastIndex;
+    }
+
+    if (replaced) {
+      if (lastIndex < text.length) {
+        frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+      }
+      parent.replaceChild(frag, textNode);
+    }
   }
 
   function parseNode(rootNode) {
@@ -102,56 +173,11 @@
       nodesToReplace.push(walker.currentNode);
     }
 
-    nodesToReplace.forEach((textNode) => {
-      const text = textNode.nodeValue;
-      EMOJI_REGEX.lastIndex = 0;
+    if (nodesToReplace.length === 0) return;
 
-      const parent = textNode.parentNode;
-      if (!parent) return;
-
-      const compact = isCompactContext(parent);
-      const frag = document.createDocumentFragment();
-      let lastIndex = 0;
-      let match;
-      let replaced = false;
-
-      while ((match = EMOJI_REGEX.exec(text)) !== null) {
-        const matchText = match[0];
-        const offset = match.index;
-
-        if (offset > lastIndex) {
-          frag.appendChild(
-            document.createTextNode(text.slice(lastIndex, offset)),
-          );
-        }
-
-        const codePoint = toCodePoint(matchText);
-        const b64 = getEmojiData(codePoint);
-
-        if (b64) {
-          replaced = true;
-          const img = document.createElement("img");
-          img.alt = matchText;
-          img.className = compact
-            ? "twemoji-img twemoji-compact"
-            : "twemoji-img";
-          img.dataset.twemojiImg = "true";
-          img.src = b64;
-          frag.appendChild(img);
-        } else {
-          frag.appendChild(document.createTextNode(matchText));
-        }
-
-        lastIndex = EMOJI_REGEX.lastIndex;
-      }
-
-      if (replaced) {
-        if (lastIndex < text.length) {
-          frag.appendChild(document.createTextNode(text.slice(lastIndex)));
-        }
-        parent.replaceChild(frag, textNode);
-      }
-    });
+    ensureEmojiMap()
+      .then(() => nodesToReplace.forEach(replaceEmojiInNode))
+      .catch((err) => console.warn("Emoji data failed to load:", err));
   }
 
   function collectTargets(mutations) {
