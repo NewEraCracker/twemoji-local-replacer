@@ -134,6 +134,9 @@
   const EMOJI_REGEX =
     /(?:[#*0-9]\uFE0F?\u20E3|[©®]\uFE0F?|\u2122\uFE0F?|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
 
+  // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
+  const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
+
   // Shared exclusion selector so the TreeWalker filter, root-level skip,
   // and async re-check in replaceEmojiInNode stay in sync. Using closest()
   // catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
@@ -245,6 +248,15 @@
       return;
     }
 
+    // Skip subtrees with no emoji before building the TreeWalker
+    if (
+      rootNode !== document.documentElement &&
+      rootNode !== document.body &&
+      !EMOJI_TEST.test(rootNode.textContent || "")
+    ) {
+      return;
+    }
+
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         const parent = node.parentNode;
@@ -265,8 +277,7 @@
           return NodeFilter.FILTER_REJECT;
         }
 
-        EMOJI_REGEX.lastIndex = 0;
-        return EMOJI_REGEX.test(node.nodeValue)
+        return EMOJI_TEST.test(node.nodeValue)
           ? NodeFilter.FILTER_ACCEPT
           : NodeFilter.FILTER_SKIP;
       },
