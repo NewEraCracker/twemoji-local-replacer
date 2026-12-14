@@ -134,6 +134,12 @@
   const EMOJI_REGEX =
     /(?:[#*0-9]\uFE0F?\u20E3|[©®]\uFE0F?|\u2122\uFE0F?|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
 
+  // Shared exclusion selector so the TreeWalker filter, root-level skip,
+  // and async re-check in replaceEmojiInNode stay in sync. Using closest()
+  // catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
+  const EXCLUDED_SELECTOR =
+    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre';
+
   function toCodePoint(unicode) {
     const codePoints = [];
     for (const char of unicode) {
@@ -163,14 +169,11 @@
     const parent = textNode.parentNode;
     if (!parent) return; // node was removed while the map was loading
 
-    // Re-check exclusions: the node may have moved into an excluded container
-    // while the async emoji data was loading.
+    // Re-check exclusions: the node may have moved into an editable area
+    // or code/pre block while the async emoji data was loading.
     if (
       parent.isContentEditable ||
-      (parent.closest &&
-        parent.closest(
-          '[contenteditable="true"], [role="textbox"], textarea, input, script, style'
-        ))
+      (parent.closest && parent.closest(EXCLUDED_SELECTOR))
     ) {
       return;
     }
@@ -232,24 +235,32 @@
   function parseNode(rootNode) {
     if (!rootNode || !isContextValid()) return;
 
+    // Fast-path skip if the mutation root itself is already inside an
+    // editable field or excluded element (such as <code> or <pre>).
+    if (
+      rootNode.nodeType === Node.ELEMENT_NODE &&
+      (rootNode.isContentEditable ||
+        (rootNode.closest && rootNode.closest(EXCLUDED_SELECTOR)))
+    ) {
+      return;
+    }
+
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         const parent = node.parentNode;
         if (!parent) return NodeFilter.FILTER_REJECT;
 
-        const tag = parent.tagName ? parent.tagName.toUpperCase() : "";
-        if (["SCRIPT", "STYLE", "TEXTAREA", "INPUT"].includes(tag)) {
-          return NodeFilter.FILTER_REJECT;
-        }
-
+        // closest() checks the parent itself as well as its ancestors, so this
+        // covers script/style/textarea/input, editable areas, and any code/pre
+        // block, including nested elements inside them.
         if (
           parent.isContentEditable ||
-          (parent.closest &&
-            parent.closest('[contenteditable="true"], [role="textbox"]'))
+          (parent.closest && parent.closest(EXCLUDED_SELECTOR))
         ) {
           return NodeFilter.FILTER_REJECT;
         }
 
+        const tag = parent.tagName ? parent.tagName.toUpperCase() : "";
         if (tag === "IMG" || (parent.dataset && parent.dataset.twemojiImg)) {
           return NodeFilter.FILTER_REJECT;
         }
@@ -336,43 +347,81 @@
     const root = document.documentElement || document.body;
     if (!root) return;
 
-    parseNode(root);
+    let queue = [];
+    // Holds the active canceller (rAF or setTimeout) and acts as the scheduled lock
+    let cancelFlush = null;
 
-    let timer = null;
-    let pending = [];
+    function stopFlush() {
+      cancelFlush?.();
+      cancelFlush = null;
+    }
 
-    const observer = new MutationObserver((mutations) => {
-      if (!isContextValid()) {
-        observer.disconnect();
-        if (timer) {
-          clearTimeout(timer);
-          timer = null;
-        }
-        pending = [];
-        return;
+    function scheduleFlush() {
+      if (cancelFlush) return;
+      // rAF prevents native emoji flash on visible tabs; 100ms timeout avoids background buildup
+      if (document.hidden) {
+        const id = setTimeout(flushQueue, 100);
+        cancelFlush = () => clearTimeout(id);
+      } else {
+        const id = requestAnimationFrame(flushQueue);
+        cancelFlush = () => cancelAnimationFrame(id);
       }
+    }
 
-      // Loop instead of push.apply to avoid call-stack limits on large batches
-      for (const m of mutations) pending.push(m);
-      if (timer) return;
+    function flushQueue() {
+      cancelFlush = null;
+      if (!isContextValid()) return teardown();
 
-      timer = setTimeout(() => {
-        timer = null;
-        if (!isContextValid()) {
-          observer.disconnect();
-          pending = [];
-          return;
-        }
-        const batch = pending;
-        pending = [];
-        collectTargets(batch).forEach(parseNode);
-      }, 100);
+      const batch = queue;
+      queue = [];
+      collectTargets(batch).forEach(parseNode);
+    }
+
+    const observer = new MutationObserver((records) => {
+      if (!isContextValid()) return teardown();
+
+      // Avoid call-stack limits on large batches
+      for (const record of records) queue.push(record);
+      scheduleFlush();
     });
 
-    observer.observe(root, {
-      childList: true,
-      subtree: true,
-    });
+    function observe() {
+      if (!isContextValid()) return teardown();
+      observer.observe(root, { childList: true, subtree: true });
+      parseNode(root);
+    }
+
+    // Suspend work on navigation/bfcache freeze without stripping pageshow recovery
+    function pause() {
+      stopFlush();
+      queue = [];
+      observer.disconnect();
+    }
+
+    // Permanent shutdown when the extension context is invalidated
+    function teardown() {
+      pause();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", pause);
+      window.removeEventListener("pageshow", onPageShow);
+    }
+
+    // Switch pending flushes between rAF and setTimeout on tab focus/blur
+    function onVisibility() {
+      stopFlush();
+      if (queue.length > 0) scheduleFlush();
+    }
+
+    // Resume observation when restored from bfcache
+    function onPageShow(event) {
+      if (event.persisted) observe();
+    }
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", pause);
+    window.addEventListener("pageshow", onPageShow);
+
+    observe();
   }
 
   if (document.readyState === "loading") {
