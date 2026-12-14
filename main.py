@@ -88,13 +88,26 @@ for filename in sorted(os.listdir(SVG_DIR)):
 print(f"Successfully converted {raw_count} SVG files.")
 
 NUM_CHUNKS = 8
-items = list(emoji_map.items())
-chunk_size = math.ceil(len(items) / NUM_CHUNKS)
+items = [(k, v, len(k) + len(v) + 6) for k, v in emoji_map.items()]
+remaining_bytes = sum(size for _, _, size in items)
 
-for i in range(NUM_CHUNKS):
-    chunk_items = dict(items[i * chunk_size : (i + 1) * chunk_size])
-    file_name = f"emoji_data_{i + 1}.json"
-    file_path = os.path.join(SRC_OUTPUT_DIR, file_name)
+chunks = [{} for _ in range(NUM_CHUNKS)]
+idx = 0
+current_size = 0
+target = remaining_bytes / NUM_CHUNKS
+
+for k, v, size in items:
+    if idx < NUM_CHUNKS - 1 and current_size > 0 and current_size + (size / 2) > target:
+        remaining_bytes -= current_size
+        idx += 1
+        current_size = 0
+        target = remaining_bytes / (NUM_CHUNKS - idx)
+
+    chunks[idx][k] = v
+    current_size += size
+
+for i, chunk_items in enumerate(chunks):
+    file_path = os.path.join(SRC_OUTPUT_DIR, f"emoji_data_{i + 1}.json")
     with open(file_path, "w", encoding="utf-8") as f:
         json.dump(chunk_items, f, separators=(",", ":"))
 
