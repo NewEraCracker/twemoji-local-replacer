@@ -6,7 +6,7 @@ import shutil
 from PIL import Image
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SVG_DIR = os.path.join(BASE_DIR, "twemoji", "assets", "svg")
+SVG_DIR = os.path.join(BASE_DIR, "twemoji", "node_modules", "@sableclient", "twemoji-assets", "svg")
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 SRC_OUTPUT_DIR = os.path.join(OUTPUT_DIR, "src")
 
@@ -15,7 +15,7 @@ os.makedirs(SRC_OUTPUT_DIR, exist_ok=True)
 if not os.path.exists(SVG_DIR):
     print(f"Submodule path not found: {SVG_DIR}")
     print(
-        "Please run the following command in the project root directory: git submodule update --init --recursive"
+        "Please run the following command in the project root directory: npm ci --no-audit --prefix twemoji"
     )
     exit(1)
 

@@ -1,41 +1,43 @@
-# Twitter Twemoji Local Replacer
+# Twemoji Local Replacer
 
-A browser extension for replacing Twitter / X emojis with local embedded Base64 Twemojis. Completely offline with zero external network dependencies.
-
----
+Replaces Windows system emojis (`Segoe UI Emoji`) across websites with a local Twemoji WOFF2 font, plus native emoji DOM replacement on X (formerly Twitter). Completely offline with zero external network dependencies.
 
 ## Installation
 
-### 1. Firefox
+### Chromium-based Browsers (Chrome, Edge, Brave, Vivaldi, etc.)
 
-Firefox users can install and update the extension directly from the official store:
-
-[Install from Firefox Add-ons](https://addons.mozilla.org/addon/twitter-twemoji-local-replacer/)
-
----
-
-### 2. Chromium-based Browsers (Chrome, Edge, Brave, Vivaldi, etc.)
-
-Follow these steps to install manually:
-
-1. Download the latest release `.zip` file from the **Releases** page and extract it to a permanent directory on your computer (a folder that you will not accidentally move or delete).
+1. Download the latest release `.zip` file from the **Releases** page and extract it to a permanent folder on your computer (one you will not accidentally move or delete).
 2. Open your browser's extension management page:
-   - Chrome: `chrome://extensions/`
-   - Edge: `edge://extensions/`
-3. Enable "`Developer mode`" using the toggle switch.
-4. Click "Load unpacked" and select the `extracted directory`.
+   - **Chrome:** `chrome://extensions/`
+   - **Edge:** `edge://extensions/`
+3. Enable **Developer mode** using the toggle switch.
+4. Click **Load unpacked** and select the extracted folder.
 
----
+## Building from Source
+
+Refer to the GitHub Actions workflow in [`.github/workflows/build.yaml`](.github/workflows/build.yaml) for the current build dependencies, steps, and asset bundling commands.
 
 ## Known Issues
 
-1. Input Areas Excluded: Rich text input areas (contenteditable / textboxes) are excluded from replacement to preserve native IME typing performance and stability.
-2. Fast Scrolling Latency: Due to dynamic DOM rendering on Twitter / X, fast scrolling may cause a slight delay before newly loaded emojis are converted.
-3. Developer Mode Warning: Chromium-based browsers may display a warning about running extensions in developer mode upon startup.
-
----
+- **Fast scrolling latency:** Because X (formerly Twitter) renders its DOM dynamically, newly loaded emojis may take a moment to convert during fast scrolling.
+- **Developer mode warning:** Chromium-based browsers may display a warning about running unpacked extensions in developer mode upon startup.
 
 ## License and Attribution
 
-- Extension Code: Released under the MIT License.
-- Emoji Graphics: Powered by [jdecked/twemoji](https://github.com/jdecked/twemoji), licensed under CC-BY 4.0.
+- **Extension Code:** Released under the [MIT License](LICENSE).
+
+### Third-Party Components
+
+#### [`@sableclient/twemoji-assets`](https://www.npmjs.com/package/@sableclient/twemoji-assets) (`^17.0.5`)
+- **Copyright:** (c) 2014–2021 Twitter, Inc and other contributors; (c) 2022–present Jason Sofonia & Justine De Caires; SableClient contributors
+- **Licenses:**
+  - **Code:** [MIT License](https://opensource.org/license/mit)
+  - **Graphics (SVG):** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
+
+#### [`@sableclient/twemoji-font`](https://www.npmjs.com/package/@sableclient/twemoji-font) (`^1.1.2`) — `twemoji.woff2`
+- **Copyright:**
+  - **Font build tooling & packaging:** (c) 2016–2018 Mozilla Foundation; (c) SableClient contributors
+  - **Emoji artwork:** (c) Twitter, Inc. and contributors ([jdecked/twemoji](https://github.com/jdecked/twemoji))
+- **Licenses:**
+  - **Font build & CSS:** [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+  - **Embedded emoji glyphs:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)

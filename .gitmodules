@@ -1,4 +1,0 @@
-[submodule "twemoji"]
-	path = twemoji
-	url = https://github.com/NewEraCracker/twitter-twemoji-local-replacer
-	branch = twemoji-vendor
