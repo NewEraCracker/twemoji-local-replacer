@@ -16,7 +16,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-pil librsvg2-bin
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends librsvg2-bin
 
       - name: Clone repository
         uses: actions/checkout@v6
