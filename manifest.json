@@ -1,25 +1,26 @@
 {
   "manifest_version": 3,
-  "name": "Twitter Twemoji Local Replacer",
-  "version": "1.0.4",
-  "description": "A native Twemoji replacement plugin based on embedded Base64.",
+  "name": "Twemoji Local Replacer",
+  "version": "1.1.0",
+  "description": "Replaces Windows system emojis across websites with local Twemoji glyphs, plus native emoji replacement on X (Twitter).",
   "icons": {
     "16": "src/icon-16.png",
     "32": "src/icon-32.png",
     "48": "src/icon-48.png",
     "128": "src/icon-128.png"
   },
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "{ef021dd4-5488-488e-acb1-81d3bf421341}",
-      "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
-      }
-    }
-  },
   "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "css": [
+        "emoji.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
     {
       "matches": [
         "https://twitter.com/*",
@@ -32,6 +33,14 @@
     }
   ],
   "web_accessible_resources": [
+    {
+      "resources": [
+        "twemoji.woff2"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    },
     {
       "resources": [
         "src/emoji_data_*.json"
