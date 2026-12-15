@@ -1,0 +1,9 @@
+{
+  "name": "twemoji",
+  "version": "1.2.0",
+  "private": true,
+  "dependencies": {
+    "@sableclient/twemoji-assets": "^17.0.5",
+    "@sableclient/twemoji-font": "^1.1.2"
+  }
+}

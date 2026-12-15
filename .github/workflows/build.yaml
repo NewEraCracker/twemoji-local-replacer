@@ -9,27 +9,35 @@ jobs:
   build:
     runs-on: ubuntu-slim
 
+    env:
+      TWEMOJI_PKG_PREFIX: "twemoji/node_modules/@sableclient/twemoji-"
+
     steps:
       - name: Install build tools
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-pil librsvg2-bin
 
-      - name: Clone repository with submodules
+      - name: Clone repository
         uses: actions/checkout@v6
-        with:
-          submodules: recursive
 
       - name: Build core extension
-        run: python3 main.py
+        run: |
+          npm ci --no-audit --prefix twemoji
+          python3 main.py
+          sed -E \
+            -e "s|font-family: 'Twemoji';|font-family: \"Segoe UI Emoji\";|" \
+            -e "s|src: url\('./files/twemoji.woff2'\) format\('woff2'\);|src: url(\"chrome-extension://__MSG_@@extension_id__/src/twemoji.woff2\") format(\"woff2\");|" \
+            -e '/^[[:space:]]*U\+(23|2A|30-39),/d' \
+            "${TWEMOJI_PKG_PREFIX}font/dist/index.css" > output/src/twemoji.css
 
       - name: Bundle assets
         run: |
-          cp emoji.css twemoji.woff2 output/
-          rsvg-convert -w 16 -h 16 twemoji/assets/svg/1faea.svg -o output/src/icon-16.png
-          rsvg-convert -w 32 -h 32 twemoji/assets/svg/1faea.svg -o output/src/icon-32.png
-          rsvg-convert -w 48 -h 48 twemoji/assets/svg/1faea.svg -o output/src/icon-48.png
-          rsvg-convert -w 128 -h 128 twemoji/assets/svg/1faea.svg -o output/src/icon-128.png
+          cp "${TWEMOJI_PKG_PREFIX}font/dist/files/twemoji.woff2" output/src/
+          rsvg-convert -w 16 -h 16 "${TWEMOJI_PKG_PREFIX}assets/svg/1faea.svg" -o output/src/icon-16.png
+          rsvg-convert -w 32 -h 32 "${TWEMOJI_PKG_PREFIX}assets/svg/1faea.svg" -o output/src/icon-32.png
+          rsvg-convert -w 48 -h 48 "${TWEMOJI_PKG_PREFIX}assets/svg/1faea.svg" -o output/src/icon-48.png
+          rsvg-convert -w 128 -h 128 "${TWEMOJI_PKG_PREFIX}assets/svg/1faea.svg" -o output/src/icon-128.png
 
       - name: Upload extension package
         uses: actions/upload-artifact@v6

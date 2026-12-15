@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Twemoji Local Replacer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Replaces Windows system emojis across websites with local Twemoji glyphs, plus native emoji replacement on X (Twitter).",
   "icons": {
     "16": "src/icon-16.png",
@@ -15,7 +15,7 @@
         "<all_urls>"
       ],
       "css": [
-        "emoji.css"
+        "src/twemoji.css"
       ],
       "run_at": "document_start",
       "all_frames": true,
@@ -35,7 +35,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "twemoji.woff2"
+        "src/twemoji.woff2"
       ],
       "matches": [
         "<all_urls>"
