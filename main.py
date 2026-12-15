@@ -3,7 +3,6 @@ import json
 import base64
 import math
 import shutil
-from PIL import Image
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SVG_DIR = os.path.join(BASE_DIR, "twemoji", "node_modules", "@sableclient", "twemoji-assets", "svg")
@@ -26,26 +25,6 @@ def copy_static_file(candidates, dst):
             print(f"Copied {src} -> {dst}")
             return True
     return False
-
-icon_src = None
-for candidate in [
-    os.path.join(BASE_DIR, "src", "icon.png"),
-    os.path.join(BASE_DIR, "icon.png"),
-]:
-    if os.path.exists(candidate):
-        icon_src = candidate
-        break
-
-if icon_src:
-    try:
-        with Image.open(icon_src) as img:
-            for size in [16, 32, 48, 128]:
-                resized_img = img.resize((size, size), Image.Resampling.LANCZOS)
-                dst_path = os.path.join(SRC_OUTPUT_DIR, f"icon-{size}.png")
-                resized_img.save(dst_path)
-                print(f"Generated {size}x{size} icon -> {dst_path}")
-    except Exception as e:
-        print(f"Failed to generate icons: {e}")
 
 copy_static_file(
     [os.path.join(BASE_DIR, "main.js"), os.path.join(BASE_DIR, "src", "main.js")],
