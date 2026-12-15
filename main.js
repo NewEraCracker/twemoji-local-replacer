@@ -236,7 +236,7 @@
   const pendingNodes = new WeakSet();
 
   function parseNode(rootNode) {
-    if (!rootNode || !isContextValid()) return;
+    if (!rootNode?.isConnected || !isContextValid()) return;
 
     // Fast-path skip if the mutation root itself is already inside an
     // editable field or excluded element (such as <code> or <pre>).
@@ -307,48 +307,48 @@
       .finally(() => nodesToReplace.forEach((node) => pendingNodes.delete(node)));
   }
 
-  function collectTargets(mutations) {
-    const rawTargets = new Set();
+  function collectTargets(records, targetSet = new Set()) {
+    for (const record of records) {
+      if (record.type !== "childList") continue;
 
-    for (const mutation of mutations) {
-      if (mutation.type !== "childList") continue;
-
-      mutation.addedNodes.forEach((node) => {
-        if (!node.isConnected) return;
+      for (const node of record.addedNodes) {
+        if (!node.isConnected) continue;
 
         if (node.nodeType === Node.ELEMENT_NODE) {
-          if (node.matches && node.matches("img.twemoji-img")) return;
-          rawTargets.add(node);
+          if (node.matches && node.matches("img.twemoji-img")) continue;
+          targetSet.add(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
-          node.parentNode &&
-          node.parentNode.isConnected
+          node.parentNode?.isConnected
         ) {
-          rawTargets.add(node.parentNode);
+          targetSet.add(node.parentNode);
         }
-      });
+      }
     }
+    return targetSet;
+  }
 
-    if (rawTargets.size <= 1) return rawTargets;
+  // Prune targets already covered by an ancestor target in the same batch,
+  // and filter out nodes detached before the flush ran.
+  function processTargets(targets) {
+    if (targets.size === 0) return;
 
-    // Prune targets already covered by an ancestor target in the same batch
-    const targets = new Set();
-    for (const node of rawTargets) {
+    for (const node of targets) {
+      if (!node.isConnected) continue;
+
       let ancestor = node.parentNode;
       let covered = false;
       while (ancestor) {
-        if (rawTargets.has(ancestor)) {
+        if (targets.has(ancestor)) {
           covered = true;
           break;
         }
         ancestor = ancestor.parentNode;
       }
       if (!covered) {
-        targets.add(node);
+        parseNode(node);
       }
     }
-
-    return targets;
   }
 
   function start() {
@@ -358,7 +358,7 @@
     const root = document.documentElement || document.body;
     if (!root) return;
 
-    let queue = [];
+    let domQueue = new Set();
     // Holds the active canceller (rAF or setTimeout) and acts as the scheduled lock
     let cancelFlush = null;
 
@@ -368,7 +368,7 @@
     }
 
     function scheduleFlush() {
-      if (cancelFlush) return;
+      if (cancelFlush || domQueue.size === 0) return;
       // rAF prevents native emoji flash on visible tabs; 100ms timeout avoids background buildup
       if (document.hidden) {
         const id = setTimeout(flushQueue, 100);
@@ -383,17 +383,17 @@
       cancelFlush = null;
       if (!isContextValid()) return teardown();
 
-      const batch = queue;
-      queue = [];
-      collectTargets(batch).forEach(parseNode);
+      if (domQueue.size === 0) return;
+      const batch = domQueue;
+      domQueue = new Set();
+      processTargets(batch);
     }
 
     const observer = new MutationObserver((records) => {
       if (!isContextValid()) return teardown();
 
-      // Avoid call-stack limits on large batches
-      for (const record of records) queue.push(record);
-      scheduleFlush();
+      collectTargets(records, domQueue);
+      if (domQueue.size > 0) scheduleFlush();
     });
 
     function observe() {
@@ -405,7 +405,7 @@
     // Suspend work on navigation/bfcache freeze without stripping pageshow recovery
     function pause() {
       stopFlush();
-      queue = [];
+      domQueue.clear();
       observer.disconnect();
     }
 
@@ -420,7 +420,7 @@
     // Switch pending flushes between rAF and setTimeout on tab focus/blur
     function onVisibility() {
       stopFlush();
-      if (queue.length > 0) scheduleFlush();
+      if (domQueue.size > 0) scheduleFlush();
     }
 
     // Resume observation when restored from bfcache
