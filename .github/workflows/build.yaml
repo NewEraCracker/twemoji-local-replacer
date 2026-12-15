@@ -25,10 +25,13 @@ jobs:
         run: |
           npm ci --no-audit --prefix twemoji
           python3 main.py
-          sed -E \
-            -e "s|font-family: 'Twemoji';|font-family: \"Segoe UI Emoji\";|" \
-            -e "s|src: url\('./files/twemoji.woff2'\) format\('woff2'\);|src: url(\"chrome-extension://__MSG_@@extension_id__/src/twemoji.woff2\") format(\"woff2\");|" \
-            "${TWEMOJI_PKG_PREFIX}font/dist/index.css" > output/src/twemoji.css
+          : > output/src/twemoji.css
+          for family in "Segoe UI Emoji" "Noto Color Emoji" "Apple Color Emoji"; do
+            sed -E \
+              -e "s|font-family: 'Twemoji';|font-family: \"${family}\";|" \
+              -e "s|src: url\('./files/twemoji.woff2'\) format\('woff2'\);|src: url(\"chrome-extension://__MSG_@@extension_id__/src/twemoji.woff2\") format(\"woff2\");|" \
+              "${TWEMOJI_PKG_PREFIX}font/dist/index.css" >> output/src/twemoji.css
+          done
 
       - name: Bundle assets
         run: |
