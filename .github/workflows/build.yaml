@@ -36,10 +36,10 @@ jobs:
       - name: Bundle assets
         run: |
           cp "${TWEMOJI_PKG_PREFIX}font/dist/files/twemoji.woff2" output/src/
-          rsvg-convert -w 16 -h 16 "${TWEMOJI_PKG_PREFIX}assets/svg/1f601.svg" -o output/src/icon-16.png
-          rsvg-convert -w 32 -h 32 "${TWEMOJI_PKG_PREFIX}assets/svg/1f601.svg" -o output/src/icon-32.png
-          rsvg-convert -w 48 -h 48 "${TWEMOJI_PKG_PREFIX}assets/svg/1f601.svg" -o output/src/icon-48.png
-          rsvg-convert -w 128 -h 128 "${TWEMOJI_PKG_PREFIX}assets/svg/1f601.svg" -o output/src/icon-128.png
+          for size in 16 32 48 128; do
+            rsvg-convert -w "$size" -h "$size" "${TWEMOJI_PKG_PREFIX}assets/svg/1f601.svg" -o "output/src/icon-${size}.png"
+            echo "Generated ${size}x${size} icon"
+          done
 
       - name: Upload extension package
         uses: actions/upload-artifact@v6
