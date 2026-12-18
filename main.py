@@ -18,33 +18,17 @@ if not os.path.exists(SVG_DIR):
     )
     exit(1)
 
-def copy_static_file(candidates, dst):
-    for src in candidates:
-        if os.path.exists(src):
-            shutil.copy2(src, dst)
-            print(f"Copied {src} -> {dst}")
-            return True
+def copy_static_file(filename):
+    src = os.path.join(BASE_DIR, filename)
+    dst = os.path.join(OUTPUT_DIR, filename)
+    if os.path.exists(src):
+        shutil.copy2(src, dst)
+        print(f"Copied {src} -> {dst}")
+        return True
     return False
 
-copy_static_file(
-    [os.path.join(BASE_DIR, "main.js"), os.path.join(BASE_DIR, "src", "main.js")],
-    os.path.join(OUTPUT_DIR, "main.js"),
-)
-copy_static_file(
-    [
-        os.path.join(BASE_DIR, "src", "manifest.json"),
-        os.path.join(BASE_DIR, "manifest.json"),
-    ],
-    os.path.join(OUTPUT_DIR, "manifest.json"),
-)
-copy_static_file(
-    [os.path.join(BASE_DIR, "README.md"), os.path.join(BASE_DIR, "src", "README.md")],
-    os.path.join(OUTPUT_DIR, "README.md"),
-)
-copy_static_file(
-    [os.path.join(BASE_DIR, "LICENSE"), os.path.join(BASE_DIR, "src", "LICENSE")],
-    os.path.join(OUTPUT_DIR, "LICENSE"),
-)
+for filename in ("main.js", "fallback.js", "manifest.json", "README.md", "LICENSE"):
+    copy_static_file(filename)
 
 emoji_map = {}
 print(f"SVG image directory: {SVG_DIR}")
