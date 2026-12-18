@@ -2,10 +2,11 @@
   "use strict";
 
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
+  const processedElements = new WeakSet();
 
   function applyTwemojiFallback(element) {
-    if (!element || element.dataset.twemojiApplied) return;
-    element.dataset.twemojiApplied = "true";
+    if (!element || processedElements.has(element)) return;
+    processedElements.add(element);
 
     const currentFont = window.getComputedStyle(element).fontFamily;
 
@@ -13,8 +14,7 @@
     if (!EMOJI_FONTS_REGEX.test(currentFont)) {
       element.style.setProperty(
         "font-family",
-        `${currentFont}, "Segoe UI Emoji"`,
-        "important"
+        `${currentFont}, "Segoe UI Emoji"`
       );
     }
   }
@@ -46,7 +46,9 @@
   // Shared exclusion selector so the TreeWalker filter and root-level skip stay in sync.
   // Using closest() catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
   const EXCLUDED_SELECTOR =
-    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre';
+    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
+    'select, option, optgroup, button, [role="button"], [role="menuitem"], [role="tab"], ' +
+    '[role="option"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"]';
 
   function parseNode(rootNode) {
     if (!rootNode?.isConnected || !isContextValid()) return;
@@ -83,10 +85,13 @@
         if (!parent) return NodeFilter.FILTER_REJECT;
 
         // Skip elements we've already processed
-        if (parent.dataset.twemojiApplied) {
+        if (processedElements.has(parent)) {
           return NodeFilter.FILTER_REJECT;
         }
 
+        // closest() checks the parent itself as well as its ancestors, so this
+        // covers script/style/textarea/input, editable areas, and any code/pre
+        // block, including nested elements inside them.
         if (
           parent.isContentEditable ||
           (parent.closest && parent.closest(EXCLUDED_SELECTOR))
