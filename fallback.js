@@ -89,6 +89,9 @@
           return NodeFilter.FILTER_REJECT;
         }
 
+        // closest() checks the parent itself as well as its ancestors, so this
+        // covers script/style/textarea/input, editable areas, and any code/pre
+        // block, including nested elements inside them.
         if (
           parent.isContentEditable ||
           (parent.closest && parent.closest(EXCLUDED_SELECTOR))
