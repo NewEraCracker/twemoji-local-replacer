@@ -132,7 +132,7 @@
   }
 
   const EMOJI_REGEX =
-    /(?:[#*0-9]\uFE0F?\u20E3|[©®]\uFE0F?|\u2122\uFE0F?|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
+    /(?:[#*0-9]\uFE0F?\u20E3|[©®\u2122]\uFE0F|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
 
   // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
   const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
@@ -237,6 +237,13 @@
 
   function parseNode(rootNode) {
     if (!rootNode?.isConnected || !isContextValid()) return;
+
+    // TreeWalker only traverses descendants, so normalize a direct Text node
+    // to its parent element so it isn't skipped.
+    if (rootNode.nodeType === Node.TEXT_NODE) {
+      rootNode = rootNode.parentNode;
+      if (!rootNode) return;
+    }
 
     // Fast-path skip if the mutation root itself is already inside an
     // editable field or excluded element (such as <code> or <pre>).
