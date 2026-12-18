@@ -1,0 +1,248 @@
+(function () {
+  "use strict";
+
+  const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
+
+  function applyTwemojiFallback(element) {
+    if (!element || element.dataset.twemojiApplied) return;
+    element.dataset.twemojiApplied = "true";
+
+    const currentFont = window.getComputedStyle(element).fontFamily;
+
+    // Only append if it isn't already using one of the overridden emoji fonts
+    if (!EMOJI_FONTS_REGEX.test(currentFont)) {
+      element.style.setProperty(
+        "font-family",
+        `${currentFont}, "Segoe UI Emoji"`,
+        "important"
+      );
+    }
+  }
+
+  // Cross-browser extension API & context lifecycle guard
+  const runtimeApi =
+    (typeof browser !== "undefined" &&
+      browser?.runtime?.getURL &&
+      browser.runtime) ||
+    (typeof chrome !== "undefined" &&
+      chrome?.runtime?.getURL &&
+      chrome.runtime) ||
+    null;
+
+  function isContextValid() {
+    try {
+      return Boolean(runtimeApi?.id);
+    } catch {
+      return false;
+    }
+  }
+
+  const EMOJI_REGEX =
+    /(?:[#*0-9]\uFE0F?\u20E3|[©®\u2122]\uFE0F|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
+
+  // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
+  const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
+
+  // Shared exclusion selector so the TreeWalker filter and root-level skip stay in sync.
+  // Using closest() catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
+  const EXCLUDED_SELECTOR =
+    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre';
+
+  function parseNode(rootNode) {
+    if (!rootNode?.isConnected || !isContextValid()) return;
+
+    // TreeWalker only traverses descendants, so normalize a direct Text node
+    // to its parent element so it isn't skipped.
+    if (rootNode.nodeType === Node.TEXT_NODE) {
+      rootNode = rootNode.parentNode;
+      if (!rootNode) return;
+    }
+
+    // Fast-path skip if the mutation root itself is already inside an
+    // editable field or excluded element (such as <code> or <pre>).
+    if (
+      rootNode.nodeType === Node.ELEMENT_NODE &&
+      (rootNode.isContentEditable ||
+        (rootNode.closest && rootNode.closest(EXCLUDED_SELECTOR)))
+    ) {
+      return;
+    }
+
+    // Skip subtrees with no emoji before building the TreeWalker
+    if (
+      rootNode !== document.documentElement &&
+      rootNode !== document.body &&
+      !EMOJI_TEST.test(rootNode.textContent || "")
+    ) {
+      return;
+    }
+
+    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        const parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+
+        // Skip elements we've already processed
+        if (parent.dataset.twemojiApplied) {
+          return NodeFilter.FILTER_REJECT;
+        }
+
+        if (
+          parent.isContentEditable ||
+          (parent.closest && parent.closest(EXCLUDED_SELECTOR))
+        ) {
+          return NodeFilter.FILTER_REJECT;
+        }
+
+        return EMOJI_TEST.test(node.nodeValue)
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP;
+      },
+    });
+
+    const elementsToUpdate = new Set();
+
+    while (walker.nextNode()) {
+      const parent = walker.currentNode.parentElement;
+      if (parent) {
+        elementsToUpdate.add(parent);
+      }
+    }
+
+    for (const el of elementsToUpdate) {
+      applyTwemojiFallback(el);
+    }
+  }
+
+  function collectTargets(records, targetSet = new Set()) {
+    for (const record of records) {
+      if (record.type !== "childList") continue;
+
+      for (const node of record.addedNodes) {
+        if (!node.isConnected) continue;
+
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          targetSet.add(node);
+        } else if (
+          node.nodeType === Node.TEXT_NODE &&
+          node.parentNode?.isConnected
+        ) {
+          targetSet.add(node.parentNode);
+        }
+      }
+    }
+    return targetSet;
+  }
+
+  // Prune targets already covered by an ancestor target in the same batch,
+  // and filter out nodes detached before the flush ran.
+  function processTargets(targets) {
+    if (targets.size === 0) return;
+
+    for (const node of targets) {
+      if (!node.isConnected) continue;
+
+      let ancestor = node.parentNode;
+      let covered = false;
+      while (ancestor) {
+        if (targets.has(ancestor)) {
+          covered = true;
+          break;
+        }
+        ancestor = ancestor.parentNode;
+      }
+      if (!covered) {
+        parseNode(node);
+      }
+    }
+  }
+
+  function start() {
+    if (!isContextValid()) return;
+
+    const root = document.documentElement || document.body;
+    if (!root) return;
+
+    let domQueue = new Set();
+    // Holds the active canceller (rAF or setTimeout) and acts as the scheduled lock
+    let cancelFlush = null;
+
+    function stopFlush() {
+      cancelFlush?.();
+      cancelFlush = null;
+    }
+
+    function scheduleFlush() {
+      if (cancelFlush || domQueue.size === 0) return;
+      // rAF prevents native emoji flash on visible tabs; 100ms timeout avoids background buildup
+      if (document.hidden) {
+        const id = setTimeout(flushQueue, 100);
+        cancelFlush = () => clearTimeout(id);
+      } else {
+        const id = requestAnimationFrame(flushQueue);
+        cancelFlush = () => cancelAnimationFrame(id);
+      }
+    }
+
+    function flushQueue() {
+      cancelFlush = null;
+      if (!isContextValid()) return teardown();
+
+      if (domQueue.size === 0) return;
+      const batch = domQueue;
+      domQueue = new Set();
+      processTargets(batch);
+    }
+
+    const observer = new MutationObserver((records) => {
+      if (!isContextValid()) return teardown();
+
+      collectTargets(records, domQueue);
+      if (domQueue.size > 0) scheduleFlush();
+    });
+
+    function observe() {
+      if (!isContextValid()) return teardown();
+      observer.observe(root, { childList: true, subtree: true });
+      parseNode(root);
+    }
+
+    // Suspend work on navigation/bfcache freeze without stripping pageshow recovery
+    function pause() {
+      stopFlush();
+      domQueue.clear();
+      observer.disconnect();
+    }
+
+    // Permanent shutdown when the extension context is invalidated
+    function teardown() {
+      pause();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", pause);
+      window.removeEventListener("pageshow", onPageShow);
+    }
+
+    // Switch pending flushes between rAF and setTimeout on tab focus/blur
+    function onVisibility() {
+      stopFlush();
+      if (domQueue.size > 0) scheduleFlush();
+    }
+
+    // Resume observation when restored from bfcache
+    function onPageShow(event) {
+      if (event.persisted) observe();
+    }
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", pause);
+    window.addEventListener("pageshow", onPageShow);
+
+    observe();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+})();
