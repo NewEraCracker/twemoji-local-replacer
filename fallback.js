@@ -2,9 +2,18 @@
   "use strict";
 
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
+
+  // WeakSet on purpose: entries are released when elements are removed from the
+  // DOM, and each element is evaluated only once, so processed elements are not
+  // rechecked if their styles change later.
   const processedElements = new WeakSet();
 
-  // Pass 1: Read-only ("dry run" to find elements that need the fallback)
+  /**
+   * Pass 1: DOM read-only ("dry run" to find elements that need the fallback)
+   *
+   * Records each element as visited and computes its new font-family without
+   * mutating the DOM. Writes happen later in applyTwemojiFallback.
+   */
   function getFontUpdate(element) {
     if (!element || processedElements.has(element)) return null;
     processedElements.add(element);
@@ -17,7 +26,13 @@
     return [element, `${currentFont}, "Segoe UI Emoji"`];
   }
 
-  // Pass 2: Write-only
+  /**
+   * Pass 2: Write-only
+   *
+   * Applied as an inline style so the fallback takes precedence over page
+   * stylesheets. Each element is updated once; later font changes are not
+   * reconsidered.
+   */
   function applyTwemojiFallback(element, nextFont) {
     if (element.isConnected) {
       element.style.setProperty("font-family", nextFont);
@@ -112,7 +127,7 @@
       },
     });
 
-    // Pass 1: Read-only ("dry run" to find elements that need the fallback)
+    // Pass 1: DOM read-only ("dry run" to find elements that need the fallback)
     const updates = [];
 
     while (walker.nextNode()) {
@@ -191,8 +206,11 @@
 
     function scheduleFlush() {
       if (cancelFlush || domQueue.size === 0) return;
-      // Adjust pending flush delay on tab focus/blur
-      const delay = document.hidden ? 120 : 60;
+
+      // Batches DOM changes with a timer instead of requestAnimationFrame.
+      // 32ms (~2 frames at 60Hz) coalesces rapid bursts without visible emoji flash;
+      // background tabs use a longer delay to reduce work while hidden.
+      const delay = document.hidden ? 120 : 32;
       const id = setTimeout(flushQueue, delay);
       cancelFlush = () => clearTimeout(id);
     }
