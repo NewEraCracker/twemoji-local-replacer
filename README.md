@@ -2,6 +2,12 @@
 
 Replaces system emojis across websites with a local Twemoji WOFF2 font, plus native emoji DOM replacement on X (formerly Twitter). Completely offline with zero external network dependencies.
 
+## Why This Extension?
+
+- **Safe for your OS font stack:** Designed as a clean, browser-isolated alternative to system-wide font overrides (such as the bundled `NotoEmoji.ttf` in Supermium). Everything runs strictly inside the browser without modifying your operating system's fonts.
+- **Offline & private:** Bundles all Twemoji WOFF2 and Base64 SVG assets locally with zero external network requests.
+- **Full Twemoji coverage:** Replaces system emojis across all websites and swaps out X's custom emoji overrides for standard Twemoji glyphs.
+
 ## Installation
 
 ### Chromium-based Browsers (Chrome, Edge, Brave, Vivaldi, etc.)
