@@ -4,18 +4,23 @@
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
   const processedElements = new WeakSet();
 
-  function applyTwemojiFallback(element) {
-    if (!element || processedElements.has(element)) return;
+  // Pass 1: Read-only ("dry run" to find elements that need the fallback)
+  function getFontUpdate(element) {
+    if (!element || processedElements.has(element)) return null;
     processedElements.add(element);
 
     const currentFont = window.getComputedStyle(element).fontFamily;
 
     // Only append if it isn't already using one of the overridden emoji fonts
-    if (!EMOJI_FONTS_REGEX.test(currentFont)) {
-      element.style.setProperty(
-        "font-family",
-        `${currentFont}, "Segoe UI Emoji"`
-      );
+    if (EMOJI_FONTS_REGEX.test(currentFont)) return null;
+
+    return [element, `${currentFont}, "Segoe UI Emoji"`];
+  }
+
+  // Pass 2: Write-only
+  function applyTwemojiFallback(element, nextFont) {
+    if (element.isConnected) {
+      element.style.setProperty("font-family", nextFont);
     }
   }
 
@@ -48,7 +53,9 @@
   const EXCLUDED_SELECTOR =
     '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
     'select, option, optgroup, button, [role="button"], [role="menuitem"], [role="tab"], ' +
-    '[role="option"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"]';
+    '[role="option"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], ' +
+    '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"], ' +
+    'noscript, svg, iframe, canvas, [role="menu"], [role="listbox"]';
 
   function parseNode(rootNode) {
     if (!rootNode?.isConnected || !isContextValid()) return;
@@ -105,17 +112,22 @@
       },
     });
 
-    const elementsToUpdate = new Set();
+    // Pass 1: Read-only ("dry run" to find elements that need the fallback)
+    const updates = [];
 
     while (walker.nextNode()) {
       const parent = walker.currentNode.parentElement;
-      if (parent) {
-        elementsToUpdate.add(parent);
-      }
+      if (!parent) continue;
+
+      // getFontUpdate adds `parent` to `processedElements`,
+      // so duplicate text nodes in the same parent return null automatically.
+      const update = getFontUpdate(parent);
+      if (update) updates.push(update);
     }
 
-    for (const el of elementsToUpdate) {
-      applyTwemojiFallback(el);
+    // Pass 2: Write-only
+    for (const [el, nextFont] of updates) {
+      applyTwemojiFallback(el, nextFont);
     }
   }
 
@@ -169,7 +181,7 @@
     if (!root) return;
 
     let domQueue = new Set();
-    // Holds the active canceller (rAF or setTimeout) and acts as the scheduled lock
+    // Holds the active canceller and acts as the scheduled lock
     let cancelFlush = null;
 
     function stopFlush() {
@@ -179,14 +191,10 @@
 
     function scheduleFlush() {
       if (cancelFlush || domQueue.size === 0) return;
-      // rAF prevents native emoji flash on visible tabs; 100ms timeout avoids background buildup
-      if (document.hidden) {
-        const id = setTimeout(flushQueue, 100);
-        cancelFlush = () => clearTimeout(id);
-      } else {
-        const id = requestAnimationFrame(flushQueue);
-        cancelFlush = () => cancelAnimationFrame(id);
-      }
+      // Adjust pending flush delay on tab focus/blur
+      const delay = document.hidden ? 120 : 60;
+      const id = setTimeout(flushQueue, delay);
+      cancelFlush = () => clearTimeout(id);
     }
 
     function flushQueue() {
@@ -227,7 +235,7 @@
       window.removeEventListener("pageshow", onPageShow);
     }
 
-    // Switch pending flushes between rAF and setTimeout on tab focus/blur
+    // Switch pending flushes on tab focus/blur
     function onVisibility() {
       stopFlush();
       if (domQueue.size > 0) scheduleFlush();
