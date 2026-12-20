@@ -172,7 +172,7 @@
   function replaceEmojiInNode(textNode) {
     if (!textNode || !textNode.isConnected) return;
 
-    const parent = textNode.parentNode;
+    const parent = textNode.parentElement;
     if (!parent) return; // node was removed while the map was loading
 
     // Re-check exclusions: the node may have moved into an editable area
@@ -269,7 +269,7 @@
 
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
-        const parent = node.parentNode;
+        const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
 
         // closest() checks the parent itself as well as its ancestors, so this
@@ -282,8 +282,8 @@
           return NodeFilter.FILTER_REJECT;
         }
 
-        const tag = parent.tagName ? parent.tagName.toUpperCase() : "";
-        if (tag === "IMG" || (parent.dataset && parent.dataset.twemojiImg)) {
+        // Skip elements we've already processed
+        if (parent.tagName?.toUpperCase() === "IMG" || parent.dataset?.twemojiImg) {
           return NodeFilter.FILTER_REJECT;
         }
 
@@ -379,9 +379,9 @@
 
     function scheduleFlush() {
       if (cancelFlush || domQueue.size === 0) return;
-      // rAF prevents native emoji flash on visible tabs; 100ms timeout avoids background buildup
+      // rAF prevents native emoji flash on visible tabs; 120ms timeout avoids background buildup
       if (document.hidden) {
-        const id = setTimeout(flushQueue, 100);
+        const id = setTimeout(flushQueue, 120);
         cancelFlush = () => clearTimeout(id);
       } else {
         const id = requestAnimationFrame(flushQueue);
