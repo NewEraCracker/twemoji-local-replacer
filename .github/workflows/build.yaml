@@ -30,6 +30,7 @@ jobs:
             sed -E \
               -e "s|font-family: 'Twemoji';|font-family: \"${family}\";|" \
               -e "s|src: url\('./files/twemoji.woff2'\) format\('woff2'\);|src: url(\"chrome-extension://__MSG_@@extension_id__/src/twemoji.woff2\") format(\"woff2\");|" \
+              -e "s|font-display: swap;|font-display: block;|" \
               "${TWEMOJI_PKG_PREFIX}font/dist/index.css" >> output/src/twemoji.css
           done
 
