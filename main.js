@@ -141,7 +141,10 @@
   // and async re-check in replaceEmojiInNode stay in sync. Using closest()
   // catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
   const EXCLUDED_SELECTOR =
-    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre';
+    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
+    'select, option, optgroup, noscript, svg, iframe, canvas, ' +
+    '[role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], ' +
+    '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"]';
 
   function toCodePoint(unicode) {
     const codePoints = [];
