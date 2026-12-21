@@ -1,7 +1,7 @@
 {
   "name": "twemoji",
   "description": "External Twemoji SVG and WOFF2 font dependencies for Twemoji Local Replacer",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "dependencies": {
     "@sableclient/twemoji-assets": "^17.0.5",

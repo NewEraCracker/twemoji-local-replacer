@@ -364,9 +364,9 @@
   function start() {
     if (!isContextValid()) return;
 
-    injectCSS();
     const root = document.documentElement || document.body;
-    if (!root) return;
+    if (!root?.style || !document.defaultView) return;
+    injectCSS();
 
     let domQueue = new Set();
     // Holds the active canceller (rAF or setTimeout) and acts as the scheduled lock
