@@ -72,6 +72,37 @@
     '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"], ' +
     'noscript, svg, iframe, canvas, [role="menu"], [role="listbox"]';
 
+  /**
+   * Work around a Chromium/Blink font fallback cache bug on initial page load.
+   *
+   * When an inline "Segoe UI Emoji" fallback is appended while web fonts
+   * (@font-face) are still loading; or when a late stylesheet triggers a new
+   * font load right after the first paint; Blink can keep a stale glyph/system-fallback
+   * entry cached for the first emoji even after the web font finishes loading.
+   *
+   * Once `document.fonts.ready` resolves, temporarily toggling `fontVariantEmoji`
+   * on the root element and reading its computed value forces Blink to rebuild
+   * its `FontDescription` and re-evaluate the fallback stack without triggering
+   * a full layout reflow.
+   */
+  let pendingFontRefresh = false;
+
+  function scheduleFontRefresh() {
+    if (pendingFontRefresh || !document.fonts?.ready) return;
+    pendingFontRefresh = true;
+
+    document.fonts.ready.then(() => {
+      pendingFontRefresh = false;
+
+      if (!isContextValid()) return;
+      const root = document.documentElement;
+      const prev = root.style.fontVariantEmoji;
+      root.style.fontVariantEmoji = prev === "emoji" ? "unicode" : "emoji";
+      void window.getComputedStyle(root).fontVariantEmoji;
+      root.style.fontVariantEmoji = prev;
+    });
+  }
+
   function parseNode(rootNode) {
     if (!rootNode?.isConnected || !isContextValid()) return;
 
@@ -141,8 +172,13 @@
     }
 
     // Pass 2: Write-only
-    for (const [el, nextFont] of updates) {
-      applyTwemojiFallback(el, nextFont);
+    if (updates.length > 0) {
+      for (const [el, nextFont] of updates) {
+        applyTwemojiFallback(el, nextFont);
+      }
+
+      // Force Blink to invalidate cached FontDescription when new fallbacks are applied
+      scheduleFontRefresh();
     }
   }
 
