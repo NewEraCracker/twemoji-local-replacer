@@ -232,7 +232,7 @@
   function start() {
     if (!isContextValid()) return;
 
-    const root = document.documentElement || document.body;
+    const root = document.body || document.documentElement;
     if (!root?.style || !document.defaultView) return;
 
     let domQueue = new Set();
