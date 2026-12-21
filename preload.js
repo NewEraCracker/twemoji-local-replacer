@@ -3,9 +3,14 @@
 
   if (typeof FontFace === "undefined") return;
 
+  // Cross-browser extension API & context lifecycle guard
   const runtime =
-    (typeof browser !== "undefined" && browser.runtime) ||
-    (typeof chrome !== "undefined" && chrome.runtime) ||
+    (typeof browser !== "undefined" &&
+      browser?.runtime?.getURL &&
+      browser.runtime) ||
+    (typeof chrome !== "undefined" &&
+      chrome?.runtime?.getURL &&
+      chrome.runtime) ||
     null;
 
   if (!runtime?.id) return;
