@@ -18,10 +18,12 @@
     if (!element || processedElements.has(element)) return null;
     processedElements.add(element);
 
-    const currentFont = window.getComputedStyle(element).fontFamily;
+    const view = element.ownerDocument?.defaultView;
+    if (!view) return null;
 
     // Only append if it isn't already using one of the overridden emoji fonts
-    if (EMOJI_FONTS_REGEX.test(currentFont)) return null;
+    const currentFont = view.getComputedStyle(element)?.fontFamily;
+    if (!currentFont || EMOJI_FONTS_REGEX.test(currentFont)) return null;
 
     return [element, `${currentFont}, "Segoe UI Emoji"`];
   }
@@ -88,17 +90,19 @@
   let pendingFontRefresh = false;
 
   function scheduleFontRefresh() {
-    if (pendingFontRefresh || !document.fonts?.ready) return;
+    if (pendingFontRefresh || typeof document.fonts?.ready?.then !== "function") return;
     pendingFontRefresh = true;
 
     document.fonts.ready.then(() => {
       pendingFontRefresh = false;
 
-      if (!isContextValid()) return;
+      if (!isContextValid() || !document.defaultView) return;
       const root = document.documentElement;
+      if (!root?.style || !root.isConnected) return;
+
       const prev = root.style.fontVariantEmoji;
       root.style.fontVariantEmoji = prev === "emoji" ? "unicode" : "emoji";
-      void window.getComputedStyle(root).fontVariantEmoji;
+      void document.defaultView.getComputedStyle(root)?.fontVariantEmoji;
       root.style.fontVariantEmoji = prev;
     });
   }
@@ -163,7 +167,7 @@
 
     while (walker.nextNode()) {
       const parent = walker.currentNode.parentElement;
-      if (!parent) continue;
+      if (!parent?.style) continue;
 
       // getFontUpdate adds `parent` to `processedElements`,
       // so duplicate text nodes in the same parent return null automatically.
@@ -229,7 +233,7 @@
     if (!isContextValid()) return;
 
     const root = document.documentElement || document.body;
-    if (!root) return;
+    if (!root?.style || !document.defaultView) return;
 
     let domQueue = new Set();
     // Holds the active canceller and acts as the scheduled lock
