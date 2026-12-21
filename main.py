@@ -27,7 +27,7 @@ def copy_static_file(filename):
         return True
     return False
 
-for filename in ("main.js", "fallback.js", "manifest.json", "README.md", "LICENSE"):
+for filename in ("preload.js", "main.js", "fallback.js", "manifest.json", "README.md", "LICENSE"):
     copy_static_file(filename)
 
 emoji_map = {}
