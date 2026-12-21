@@ -18,6 +18,9 @@
       "css": [
         "src/twemoji.css"
       ],
+      "js": [
+        "preload.js"
+      ],
       "run_at": "document_start",
       "all_frames": true,
       "match_about_blank": true
