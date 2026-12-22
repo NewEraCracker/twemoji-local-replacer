@@ -78,28 +78,44 @@
    * Work around a Chromium/Blink font fallback cache bug on initial page load.
    *
    * When an inline "Segoe UI Emoji" fallback is appended while web fonts
-   * (@font-face) are still loading; or when a late stylesheet triggers a new
-   * font load right after the first paint; Blink can keep a stale glyph/system-fallback
+   * (@font-face) are still loading, or when a late stylesheet triggers a new
+   * font load right after the first paint, Blink can keep a stale glyph/system-fallback
    * entry cached for the first emoji even after the web font finishes loading.
    *
    * Once `document.fonts.ready` resolves, temporarily toggling `fontVariantEmoji`
    * on the root element and reading its computed value forces Blink to rebuild
-   * its `FontDescription` and re-evaluate the fallback stack without triggering
-   * a full layout reflow.
+   * its `FontDescription` and re-evaluate the fallback stack.
    */
   let pendingFontRefresh = false;
+  let fontRefreshQueued = false;
+  let fontRefreshTimeoutId = 0;
+
+  function cancelFontRefresh() {
+    clearTimeout(fontRefreshTimeoutId);
+    fontRefreshQueued = false;
+    fontRefreshTimeoutId = 0;
+    document.fonts?.removeEventListener("loading", scheduleFontRefresh);
+  }
 
   function scheduleFontRefresh() {
+    if (pendingFontRefresh || typeof document.fonts?.ready?.then !== "function") return;
     /**
      * Only schedule a root fontVariantEmoji flush while fonts are actively loading.
-     * Toggling root fontVariantEmoji forces a full-document style recalculation;
-     * once `document.fonts.status === "loaded"`, Blink's fallback stack is settled
+     * Toggling root fontVariantEmoji forces a full-document style recalculation.
+     *
+     * Once `document.fonts.status === "loaded"`, Blink's fallback stack is settled
      * and later DOM mutations (such as frequent tooltip or message insertions in
      * heavy SPAs) can skip the flush without losing late web-font coverage.
      */
-    if (document.fonts?.status === "loaded") return;
-    if (pendingFontRefresh || typeof document.fonts?.ready?.then !== "function") return;
-    pendingFontRefresh = true;
+    if (document.fonts.status === "loaded") {
+      if (!fontRefreshQueued) {
+        fontRefreshQueued = true;
+        document.fonts.addEventListener("loading", scheduleFontRefresh, { once: true });
+      }
+      return;
+    }
+    // Mark as in-flight and queued to block repeat timers after fonts settle
+    pendingFontRefresh = fontRefreshQueued = true;
 
     document.fonts.ready.then(() => {
       pendingFontRefresh = false;
@@ -189,8 +205,12 @@
         applyTwemojiFallback(el, nextFont);
       }
 
-      // Force Blink to invalidate cached FontDescription when new fallbacks are applied
-      scheduleFontRefresh();
+      // Force Blink to invalidate cached FontDescription when new fallbacks are applied.
+      // Debounced by 32ms (~2 frames at 60Hz) so rapid DOM bursts settle before checking.
+      if (!fontRefreshQueued && typeof document.fonts?.ready?.then === "function") {
+        clearTimeout(fontRefreshTimeoutId);
+        fontRefreshTimeoutId = setTimeout(scheduleFontRefresh, 32);
+      }
     }
   }
 
@@ -291,6 +311,7 @@
       stopFlush();
       domQueue.clear();
       observer.disconnect();
+      cancelFontRefresh();
     }
 
     // Permanent shutdown when the extension context is invalidated
