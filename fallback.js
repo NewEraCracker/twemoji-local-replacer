@@ -102,10 +102,11 @@
     /**
      * Only schedule a root fontVariantEmoji flush while fonts are actively loading.
      * Toggling root fontVariantEmoji forces a full-document style recalculation.
+     * Once `document.fonts.status === "loaded"`, Blink's fallback stack is settled.
      *
-     * Once `document.fonts.status === "loaded"`, Blink's fallback stack is settled
-     * and later DOM mutations (such as frequent tooltip or message insertions in
-     * heavy SPAs) can skip the flush without losing late web-font coverage.
+     * Attach a single one-time `"loading"` listener and keep `fontRefreshQueued`
+     * latched to `true` so later SPA navigations and DOM bursts (such as channel
+     * switches or message insertions) skip the flush permanently.
      */
     if (document.fonts.status === "loaded") {
       if (!fontRefreshQueued) {
@@ -206,10 +207,12 @@
       }
 
       // Force Blink to invalidate cached FontDescription when new fallbacks are applied.
-      // Debounced by 32ms (~2 frames at 60Hz) so rapid DOM bursts settle before checking.
       if (!fontRefreshQueued && typeof document.fonts?.ready?.then === "function") {
         clearTimeout(fontRefreshTimeoutId);
-        fontRefreshTimeoutId = setTimeout(scheduleFontRefresh, 32);
+
+        // Scheduled at 0ms so it runs on the next task while web fonts are still in flight;
+        // longer delays risk fonts finishing first (status === "loaded") and skipping the flush.
+        fontRefreshTimeoutId = setTimeout(scheduleFontRefresh, 0);
       }
     }
   }
