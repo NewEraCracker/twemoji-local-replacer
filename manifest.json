@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Twemoji Local Replacer",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "minimum_chrome_version": "131",
   "description": "Replaces system emojis across websites with local Twemoji glyphs, plus native emoji replacement on X (formerly Twitter).",
   "icons": {

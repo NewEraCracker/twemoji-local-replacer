@@ -173,7 +173,7 @@
     if (!textNode || !textNode.isConnected) return;
 
     const parent = textNode.parentElement;
-    if (!parent) return; // node was removed while the map was loading
+    if (!parent?.style) return; // Skip detached or non-HTML parents
 
     // Re-check exclusions: the node may have moved into an editable area
     // or code/pre block while the async emoji data was loading.
@@ -270,7 +270,7 @@
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         const parent = node.parentElement;
-        if (!parent) return NodeFilter.FILTER_REJECT;
+        if (!parent?.style) return NodeFilter.FILTER_REJECT;
 
         // closest() checks the parent itself as well as its ancestors, so this
         // covers script/style/textarea/input, editable areas, and any code/pre

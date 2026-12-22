@@ -161,7 +161,7 @@
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         const parent = node.parentElement;
-        if (!parent) return NodeFilter.FILTER_REJECT;
+        if (!parent?.style) return NodeFilter.FILTER_REJECT;
 
         // Skip elements we've already processed
         if (processedElements.has(parent)) {
