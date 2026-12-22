@@ -88,12 +88,9 @@
    */
   let pendingFontRefresh = false;
   let fontRefreshQueued = false;
-  let fontRefreshTimeoutId = 0;
 
   function cancelFontRefresh() {
-    clearTimeout(fontRefreshTimeoutId);
     fontRefreshQueued = false;
-    fontRefreshTimeoutId = 0;
     document.fonts?.removeEventListener("loading", scheduleFontRefresh);
   }
 
@@ -115,7 +112,7 @@
       }
       return;
     }
-    // Mark as in-flight and queued to block repeat timers after fonts settle
+    // Mark as in-flight and queued to block repeat calls after fonts settle
     pendingFontRefresh = fontRefreshQueued = true;
 
     document.fonts.ready.then(() => {
@@ -207,12 +204,10 @@
       }
 
       // Force Blink to invalidate cached FontDescription when new fallbacks are applied.
-      if (!fontRefreshQueued && typeof document.fonts?.ready?.then === "function") {
-        clearTimeout(fontRefreshTimeoutId);
-
-        // Scheduled at 0ms so it runs on the next task while web fonts are still in flight;
-        // longer delays risk fonts finishing first (status === "loaded") and skipping the flush.
-        fontRefreshTimeoutId = setTimeout(scheduleFontRefresh, 0);
+      if (!fontRefreshQueued) {
+        // Check synchronously while web fonts are still in flight so we don't miss
+        // fast font loads before status becomes "loaded" and skips the flush.
+        scheduleFontRefresh();
       }
     }
   }
