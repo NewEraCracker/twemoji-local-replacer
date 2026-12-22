@@ -94,8 +94,8 @@
      * Only schedule a root fontVariantEmoji flush while fonts are actively loading.
      * Toggling root fontVariantEmoji forces a full-document style recalculation;
      * once `document.fonts.status === "loaded"`, Blink's fallback stack is settled
-     * and later DOM mutations (e.g. dynamic tooltips in heavy SPAs like Discord)
-     * can skip the flush without losing late web-font coverage.
+     * and later DOM mutations (such as frequent tooltip or message insertions in
+     * heavy SPAs) can skip the flush without losing late web-font coverage.
      */
     if (document.fonts?.status === "loaded") return;
     if (pendingFontRefresh || typeof document.fonts?.ready?.then !== "function") return;
