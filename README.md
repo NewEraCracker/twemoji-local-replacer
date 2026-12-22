@@ -28,6 +28,17 @@ Refer to the GitHub Actions workflow in [`.github/workflows/build.yaml`](.github
 - **Fast scrolling latency:** Because X (formerly Twitter) renders its DOM dynamically, newly loaded emojis may take a moment to convert during fast scrolling.
 - **Developer mode warning:** Chromium-based browsers may display a warning about running unpacked extensions in developer mode upon startup.
 
+## Fallback Limitations
+
+For websites that do not declare a native emoji font in their CSS, the extension dynamically appends a fallback emoji font to elements containing emoji characters. 
+
+Keep the following limitations in mind:
+- **Font stack priority:** Because the emoji font is appended to the *end* of an element's existing font stack, any preceding web or system font that includes monochrome Unicode symbols will render first instead of Twemoji.
+- **CSS `!important` rules:** The fallback applies an inline font rule without `!important`, so page stylesheets that enforce fonts with `!important` will take precedence.
+- **Excludes interactive, form, and embedded elements:** To preserve native IME typing performance, input stability, and code formatting, the fallback intentionally skips form fields, editable text areas, buttons, code blocks, and embedded media (such as SVGs, canvases, and iframes). Additionally, isolated web components (Shadow DOM) are not scanned.
+- **One-time element evaluation:** Elements are evaluated once when first detected with an emoji. If a site's script dynamically overwrites an element's font afterward, the fallback will not be reapplied.
+- **Brief flash on dynamic content:** Page updates are processed in short batches, which may cause a momentary flash of system emojis on fast-updating pages.
+
 ## License and Attribution
 
 - **Extension Code:** Released under the [MIT License](LICENSE).
