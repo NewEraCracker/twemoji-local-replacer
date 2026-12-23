@@ -12,7 +12,7 @@ Replaces system emojis across websites with a local Twemoji WOFF2 font, plus nat
 
 ### Chromium-based Browsers (Chrome, Edge, Brave, Vivaldi, etc.)
 
-1. Download the latest release `.zip` file from the **Releases** page and extract it to a permanent folder on your computer (one you will not accidentally move or delete).
+1. Download the latest release `.zip` file from the [**Releases**](https://github.com/NewEraCracker/twemoji-local-replacer/releases) page and extract it to a permanent folder on your computer (one you will not accidentally move or delete).
 2. Open your browser's extension management page:
    - **Chrome:** `chrome://extensions/`
    - **Edge:** `edge://extensions/`
