@@ -2,6 +2,166 @@
   "use strict";
 
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
+  const SANS_SERIF_REGEX = /(?:^|,)\s*sans-serif\s*(?:,|$)/i;
+  const STYLE_RULE = typeof CSSRule !== "undefined" ? CSSRule.STYLE_RULE : 1;
+
+  function injectCSS() {
+    if (!document.styleSheets) return;
+
+    // Walks all accessible style rules across stylesheets and nested blocks (@media, @layer, etc.)
+    const styleRules = [];
+
+    function walk(rules) {
+      for (const rule of rules) {
+        if (rule.cssRules) {
+          try {
+            walk(rule.cssRules);
+          } catch {
+            // Cross-origin nested rule; continue walking remaining rules
+          }
+        }
+        if (rule.type === STYLE_RULE && rule.style) {
+          styleRules.push(rule);
+        }
+      }
+    }
+
+    for (const sheet of document.styleSheets) {
+      try {
+        walk(sheet.cssRules);
+      } catch {
+        // Cross-origin stylesheet; handled by the element-level fallback
+      }
+    }
+    if (styleRules.length === 0) return;
+
+    // Extracts { name, fallback } for top-level var(...) calls without breaking on nested parens
+    function extractVarCalls(value) {
+      const calls = [];
+      const varStart = /var\(/gi;
+      let match;
+
+      while ((match = varStart.exec(value)) !== null) {
+        const idx = match.index;
+
+        // Ensure "var(" is not part of a larger identifier like "--my-var(" or "foo-var("
+        if (idx > 0 && /[\w-]/.test(value[idx - 1])) {
+          continue;
+        }
+
+        let depth = 1;
+        let i = idx + 4;
+        let commaIdx = -1;
+
+        while (i < value.length && depth > 0) {
+          const ch = value[i];
+          if (ch === "(") {
+            depth++;
+          } else if (ch === ")") {
+            depth--;
+          } else if (ch === "," && depth === 1 && commaIdx === -1) {
+            commaIdx = i;
+          }
+          i++;
+        }
+
+        if (depth === 0) {
+          const innerStart = idx + 4;
+          const innerEnd = i - 1;
+          const name = (
+            commaIdx === -1
+              ? value.slice(innerStart, innerEnd)
+              : value.slice(innerStart, commaIdx)
+          ).trim();
+          const fallback =
+            commaIdx === -1 ? "" : value.slice(commaIdx + 1, innerEnd).trim();
+
+          if (name.startsWith("--")) {
+            calls.push({ name, fallback });
+          }
+        }
+
+        varStart.lastIndex = i;
+      }
+
+      return calls;
+    }
+
+    // Maps custom property name -> true only if every observed definition is sans-serif.
+    // `?? true` starts a newly encountered variable as eligible until a non-sans
+    // definition disproves it, preventing false positives when e.g. :root sets
+    // sans-serif and .code sets monospace.
+    const varIsSansSerif = new Map();
+
+    // Pass 1: Collect custom property definitions
+    for (const rule of styleRules) {
+      const style = rule.style;
+      for (let i = 0; i < style.length; i++) {
+        const prop = style[i];
+        if (!prop.startsWith("--")) continue;
+
+        const val = style.getPropertyValue(prop).trim();
+        const isSans =
+          SANS_SERIF_REGEX.test(val) && !EMOJI_FONTS_REGEX.test(val);
+        varIsSansSerif.set(prop, (varIsSansSerif.get(prop) ?? true) && isSans);
+      }
+    }
+
+    // Checks whether a font-family declaration directly includes sans-serif
+    // or references a sans-serif custom property (including nested var() fallbacks).
+    function matchesSansSerifOrVar(fontValue, visited = new Set()) {
+      if (SANS_SERIF_REGEX.test(fontValue)) return true;
+      if (!/var\(/i.test(fontValue)) return false;
+
+      for (const { name, fallback } of extractVarCalls(fontValue)) {
+        // Guard against circular custom property fallbacks
+        if (visited.has(name)) continue;
+        visited.add(name);
+
+        if (varIsSansSerif.get(name) === true) return true;
+        if (
+          fallback &&
+          !EMOJI_FONTS_REGEX.test(fallback) &&
+          matchesSansSerifOrVar(fallback, visited)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Pass 2: Append fallback to matching font-family rules
+    let modified = false;
+
+    for (const rule of styleRules) {
+      const style = rule.style;
+      const currentFont = style.getPropertyValue("font-family");
+
+      if (
+        currentFont &&
+        !EMOJI_FONTS_REGEX.test(currentFont) &&
+        matchesSansSerifOrVar(currentFont)
+      ) {
+        try {
+          style.setProperty(
+            "font-family",
+            `${currentFont}, "Segoe UI Emoji"`,
+            style.getPropertyPriority("font-family")
+          );
+          modified = true;
+        } catch {
+          // Read-only or locked rule; skip and continue walking the sheet
+        }
+      }
+    }
+
+    // Force Blink to invalidate cached FontDescription when new fallbacks are applied.
+    if (modified) {
+      // Check synchronously while web fonts are still in flight so we don't miss
+      // fast font loads before status becomes "loaded" and skips the flush.
+      scheduleFontRefresh();
+    }
+  }
 
   // WeakSet on purpose: entries are released when elements are removed from the
   // DOM, and each element is evaluated only once, so processed elements are not
@@ -260,6 +420,7 @@
 
     const root = document.body || document.documentElement;
     if (!root?.style || !document.defaultView) return;
+    injectCSS();
 
     let domQueue = new Set();
     // Holds the active canceller and acts as the scheduled lock
