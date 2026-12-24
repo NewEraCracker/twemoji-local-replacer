@@ -32,7 +32,7 @@ Refer to the GitHub Actions workflow in [`.github/workflows/build.yaml`](.github
 
 For websites that do not declare a native emoji font in their stylesheets, the extension first patches accessible `sans-serif` CSS rules at startup (resolving `var()` references where possible), and dynamically appends a fallback emoji font to any remaining elements containing emoji characters.
 
-Because custom font stacks, cross-origin stylesheets, and dynamically injected styles cannot be patched upfront, keep the following limitations in mind:
+Because custom font stacks, nested rules, cross-origin stylesheets, and dynamically injected styles cannot be patched upfront, keep the following limitations in mind:
 - **Font stack priority:** Because the emoji font is appended to the *end* of an element's existing font stack, in both stylesheet rules and inline styles, any preceding web or system font that includes monochrome Unicode symbols will render first instead of Twemoji.
 - **CSS `!important` rules:** The element-level fallback applies an inline font rule without `!important`, so page stylesheets that enforce fonts with `!important` will take precedence.
 - **Excludes interactive, form, and embedded elements:** To preserve native IME typing performance, input stability, and code formatting, the element-level fallback intentionally skips form fields, editable text areas, buttons, code blocks, and embedded media (such as SVGs, canvases, and iframes). Additionally, isolated web components (Shadow DOM) are not scanned.
