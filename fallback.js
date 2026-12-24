@@ -85,6 +85,8 @@
     // Pass 1: Collect custom property definitions
     for (const rule of styleRules) {
       const style = rule.style;
+      if (!style.cssText.includes("--")) continue;
+
       for (let i = 0; i < style.length; i++) {
         const prop = style[i];
         if (!prop.startsWith("--")) continue;
