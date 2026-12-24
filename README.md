@@ -30,12 +30,12 @@ Refer to the GitHub Actions workflow in [`.github/workflows/build.yaml`](.github
 
 ## Fallback Limitations
 
-For websites that do not declare a native emoji font in their CSS, the extension dynamically appends a fallback emoji font to elements containing emoji characters. 
+For websites that do not declare a native emoji font in their stylesheets, the extension first patches accessible `sans-serif` CSS rules at startup (resolving `var()` references where possible), and dynamically appends a fallback emoji font to any remaining elements containing emoji characters.
 
-Keep the following limitations in mind:
-- **Font stack priority:** Because the emoji font is appended to the *end* of an element's existing font stack, any preceding web or system font that includes monochrome Unicode symbols will render first instead of Twemoji.
-- **CSS `!important` rules:** The fallback applies an inline font rule without `!important`, so page stylesheets that enforce fonts with `!important` will take precedence.
-- **Excludes interactive, form, and embedded elements:** To preserve native IME typing performance, input stability, and code formatting, the fallback intentionally skips form fields, editable text areas, buttons, code blocks, and embedded media (such as SVGs, canvases, and iframes). Additionally, isolated web components (Shadow DOM) are not scanned.
+Because custom font stacks, cross-origin stylesheets, and dynamically injected styles still rely on the element-level pass, keep the following limitations in mind:
+- **Font stack priority:** Because the emoji font is appended to the *end* of an element's existing font stack, in both stylesheet rules and inline styles, any preceding web or system font that includes monochrome Unicode symbols will render first instead of Twemoji.
+- **CSS `!important` rules:** The element-level fallback applies an inline font rule without `!important`, so page stylesheets that enforce fonts with `!important` will take precedence.
+- **Excludes interactive, form, and embedded elements:** To preserve native IME typing performance, input stability, and code formatting, the element-level fallback intentionally skips form fields, editable text areas, buttons, code blocks, and embedded media (such as SVGs, canvases, and iframes). Additionally, isolated web components (Shadow DOM) are not scanned.
 - **One-time element evaluation:** Elements are evaluated once when first detected with an emoji. If a site's script dynamically overwrites an element's font afterward, the fallback will not be reapplied.
 - **Brief flash on dynamic content:** Page updates are processed in short batches, which may cause a momentary flash of system emojis on fast-updating pages.
 
