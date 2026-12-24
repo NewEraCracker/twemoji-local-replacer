@@ -3,32 +3,21 @@
 
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
   const SANS_SERIF_REGEX = /(?:^|,)\s*sans-serif\s*(?:,|$)/i;
-  const STYLE_RULE = typeof CSSRule !== "undefined" ? CSSRule.STYLE_RULE : 1;
 
   function injectCSS() {
     if (!document.styleSheets) return;
 
-    // Walks all accessible style rules across stylesheets and nested blocks (@media, @layer, etc.)
+    // Walks top-level accessible style rules across active stylesheets
     const styleRules = [];
 
-    function walk(rules) {
-      for (const rule of rules) {
-        if (rule.cssRules) {
-          try {
-            walk(rule.cssRules);
-          } catch {
-            // Cross-origin nested rule; continue walking remaining rules
+    for (const sheet of document.styleSheets) {
+      if (!sheet.ownerNode?.isConnected || sheet.disabled) continue;
+      try {
+        for (const rule of sheet.cssRules) {
+          if (rule instanceof CSSStyleRule) {
+            styleRules.push(rule);
           }
         }
-        if (rule.type === STYLE_RULE && rule.style) {
-          styleRules.push(rule);
-        }
-      }
-    }
-
-    for (const sheet of document.styleSheets) {
-      try {
-        walk(sheet.cssRules);
       } catch {
         // Cross-origin stylesheet; handled by the element-level fallback
       }
@@ -275,7 +264,7 @@
     // Mark as in-flight and queued to block repeat calls after fonts settle
     pendingFontRefresh = fontRefreshQueued = true;
 
-    document.fonts.ready.then(() => {
+    document.fonts.ready.then(() => requestAnimationFrame(() => {
       pendingFontRefresh = false;
 
       if (!isContextValid() || !document.defaultView) return;
@@ -286,7 +275,7 @@
       root.style.fontVariantEmoji = prev === "emoji" ? "unicode" : "emoji";
       void document.defaultView.getComputedStyle(root)?.fontVariantEmoji;
       root.style.fontVariantEmoji = prev;
-    });
+    }));
   }
 
   function parseNode(rootNode) {
