@@ -1,9 +1,11 @@
-This project is licensed under the MIT License for code, while incorporating graphics licensed under CC-BY 4.0.
+This project is licensed under the MIT License for code, while incorporating
+graphics and font assets licensed under CC BY 4.0 and Apache 2.0.
 
 =======================================================================
 1. Project Source Code License (MIT)
 =======================================================================
-Copyright (c) 2026–present Shirley Auspice
+Copyright (c) 2026-present Shirley Auspice
+Copyright (c) 2026-present Jorge Oliveira (NewEraCracker)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -24,14 +26,19 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 =======================================================================
-2. Twemoji Assets License (CC-BY 4.0)
+2. Third-Party Twemoji Assets & Font Licenses
 =======================================================================
-The Emoji graphics and SVG Base64 embedded data included in this project
-are derived from the Twemoji project.
+The Emoji graphics, SVG Base64 embedded data, and twemoji.woff2 font
+included in this project are derived from the Twemoji project and
+packaged via @sableclient/twemoji-assets and @sableclient/twemoji-font.
+See README.md for full third-party component details.
 
-Copyright (c) Twemoji open source contributors.
-Graphics Licensed under Creative Commons Attribution 4.0 International (CC-BY 4.0)
-https://creativecommons.org/licenses/by/4.0/
+- Emoji Artwork & Embedded Glyphs: Copyright (c) Twemoji open source
+  contributors, licensed under Creative Commons Attribution 4.0
+  International (CC BY 4.0) - https://creativecommons.org/licenses/by/4.0/
+- Font Build Tooling & CSS (@sableclient/twemoji-font): Copyright (c)
+  2016-2018 Mozilla Foundation; Copyright (c) SableClient contributors,
+  licensed under Apache License 2.0 - https://www.apache.org/licenses/LICENSE-2.0
 
 Repository: https://github.com/jdecked/twemoji
 
