@@ -233,7 +233,7 @@
    * font load right after the first paint, Blink can keep a stale glyph/system-fallback
    * entry cached for the first emoji even after the web font finishes loading.
    *
-   * Once `document.fonts.ready` resolves, temporarily toggling `fontVariantEmoji`
+   * Once `document.fonts.ready` resolves, temporarily toggling `fontKerning`
    * on the root element and reading its computed value forces Blink to rebuild
    * its `FontDescription` and re-evaluate the fallback stack.
    */
@@ -248,8 +248,8 @@
   function scheduleFontRefresh() {
     if (pendingFontRefresh || typeof document.fonts?.ready?.then !== "function") return;
     /**
-     * Only schedule a root fontVariantEmoji flush while fonts are actively loading.
-     * Toggling root fontVariantEmoji forces a full-document style recalculation.
+     * Only schedule a root `fontKerning` flush while fonts are actively loading.
+     * Toggling root `fontKerning` forces a full-document style recalculation.
      * Once `document.fonts.status === "loaded"`, Blink's fallback stack is settled.
      *
      * Attach a single one-time `"loading"` listener and keep `fontRefreshQueued`
@@ -273,10 +273,10 @@
       const root = document.documentElement;
       if (!root?.style || !root.isConnected) return;
 
-      const prev = root.style.fontVariantEmoji;
-      root.style.fontVariantEmoji = prev === "emoji" ? "unicode" : "emoji";
-      void document.defaultView.getComputedStyle(root)?.fontVariantEmoji;
-      root.style.fontVariantEmoji = prev;
+      const prev = root.style.fontKerning;
+      root.style.fontKerning = prev === "normal" ? "auto" : "normal";
+      void document.defaultView.getComputedStyle(root)?.fontFamily;
+      root.style.fontKerning = prev;
     }));
   }
 

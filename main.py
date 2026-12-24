@@ -1,7 +1,6 @@
 import os
 import json
 import base64
-import math
 import shutil
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
