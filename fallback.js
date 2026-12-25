@@ -274,8 +274,9 @@
       if (!root?.style || !root.isConnected) return;
 
       const prev = root.style.fontKerning;
-      root.style.fontKerning = prev === "normal" ? "auto" : "normal";
-      void document.defaultView.getComputedStyle(root)?.fontFamily;
+      const computed = document.defaultView.getComputedStyle(root)?.fontKerning || prev;
+      root.style.fontKerning = computed === "normal" ? "auto" : "normal";
+      void document.defaultView.getComputedStyle(root)?.fontKerning;
       root.style.fontKerning = prev;
     }));
   }
