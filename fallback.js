@@ -313,7 +313,7 @@
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         const parent = node.parentElement;
-        if (!parent?.style) return NodeFilter.FILTER_REJECT;
+        if (typeof parent?.style?.setProperty !== "function") return NodeFilter.FILTER_REJECT;
 
         // Skip elements we've already processed
         if (processedElements.has(parent)) {
@@ -341,7 +341,7 @@
 
     while (walker.nextNode()) {
       const parent = walker.currentNode.parentElement;
-      if (!parent?.style) continue;
+      if (typeof parent?.style?.setProperty !== "function") continue;
 
       // getFontUpdate adds `parent` to `processedElements`,
       // so duplicate text nodes in the same parent return null automatically.
