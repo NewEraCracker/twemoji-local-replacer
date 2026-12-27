@@ -25,8 +25,8 @@ Refer to the GitHub Actions workflow in [`.github/workflows/build.yaml`](.github
 
 ## Known Issues
 
-- **Fast scrolling latency:** Because X (formerly Twitter) renders its DOM dynamically, newly loaded emojis may take a moment to convert during fast scrolling.
 - **Developer mode warning:** Chromium-based browsers may display a warning about running unpacked extensions in developer mode upon startup.
+- **Dynamic content latency:** Because websites with dynamic rendering or infinite-scroll feeds update the DOM asynchronously, newly inserted emojis are processed in short batches and may briefly appear as native glyphs before converting, especially during fast scrolling or initial asset loading.
 
 ## Fallback Limitations
 
@@ -37,7 +37,6 @@ Because custom font stacks, nested rules, cross-origin stylesheets, and dynamica
 - **CSS `!important` rules:** The element-level fallback applies an inline font rule without `!important`, so page stylesheets that enforce fonts with `!important` will take precedence.
 - **Excludes interactive, form, and embedded elements:** To preserve native IME typing performance, input stability, and code formatting, the element-level fallback intentionally skips form fields, editable text areas, buttons, code blocks, and embedded media (such as SVGs, canvases, and iframes). Additionally, isolated web components (Shadow DOM) are not scanned.
 - **One-time element evaluation:** Elements are evaluated once when first detected with an emoji. If a site's script dynamically overwrites an element's font afterward, the fallback will not be reapplied.
-- **Brief flash on dynamic content:** Page updates are processed in short batches, which may cause a momentary flash of system emojis on fast-updating pages.
 
 ## License and Attribution
 
