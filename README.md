@@ -1,6 +1,6 @@
 # Twemoji Local Replacer
 
-Replaces system emojis across websites with a local Twemoji WOFF2 font, plus native emoji DOM replacement on X (formerly Twitter). Completely offline with zero external network dependencies.
+Replaces system emojis across websites with local Twemoji glyphs, plus native emoji replacement on X (formerly Twitter). Completely offline with zero external network dependencies.
 
 ## Why This Extension?
 
