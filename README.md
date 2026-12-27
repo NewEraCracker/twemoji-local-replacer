@@ -45,14 +45,14 @@ Because custom font stacks, nested rules, cross-origin stylesheets, and dynamica
 ### Third-Party Components
 
 #### [`@sableclient/twemoji-assets`](https://www.npmjs.com/package/@sableclient/twemoji-assets) (`^17.0.5`)
-- **Copyright:** (c) 2014–2021 Twitter, Inc and other contributors; (c) 2022–present Jason Sofonia & Justine De Caires; SableClient contributors
+- **Copyright:** (c) 2014-2021 Twitter, Inc and other contributors; (c) 2022-present Jason Sofonia & Justine De Caires; SableClient contributors
 - **Licenses:**
   - **Code:** [MIT License](https://opensource.org/license/mit)
   - **Graphics (SVG):** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
 
-#### [`@sableclient/twemoji-font`](https://www.npmjs.com/package/@sableclient/twemoji-font) (`^1.1.2`) — `twemoji.woff2`
+#### [`@sableclient/twemoji-font`](https://www.npmjs.com/package/@sableclient/twemoji-font) (`^1.1.2`) - `twemoji.woff2`
 - **Copyright:**
-  - **Font build tooling & packaging:** (c) 2016–2018 Mozilla Foundation; (c) SableClient contributors
+  - **Font build tooling & packaging:** (c) 2016-2018 Mozilla Foundation; (c) SableClient contributors
   - **Emoji artwork:** (c) Twitter, Inc. and contributors ([jdecked/twemoji](https://github.com/jdecked/twemoji))
 - **Licenses:**
   - **Font build & CSS:** [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
