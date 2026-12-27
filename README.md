@@ -30,7 +30,7 @@ Refer to the GitHub Actions workflow in [`.github/workflows/build.yaml`](.github
 
 ## Fallback Limitations
 
-For websites that do not declare a native emoji font in their stylesheets, the extension first patches accessible `sans-serif` CSS rules at startup (resolving `var()` references where possible), and dynamically appends a fallback emoji font to any remaining elements containing emoji characters.
+For websites that do not declare a native emoji font in their stylesheets, the extension first patches accessible `font-family` CSS rules using either `serif` or `sans-serif` at startup (resolving `var()` references where possible), and dynamically appends a fallback emoji font to any remaining elements containing emoji characters.
 
 Because custom font stacks, nested rules, cross-origin stylesheets, and dynamically injected styles cannot be patched upfront, keep the following limitations in mind:
 - **Font stack priority:** Because the emoji font is appended to the *end* of an element's existing font stack, in both stylesheet rules and inline styles, any preceding web or system font that includes monochrome Unicode symbols will render first instead of Twemoji.

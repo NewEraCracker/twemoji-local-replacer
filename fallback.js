@@ -2,7 +2,7 @@
   "use strict";
 
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
-  const SANS_SERIF_REGEX = /(?:^|,)\s*sans-serif\s*(?:,|$)/i;
+  const SERIF_FAMILY_REGEX = /(?:^|,)\s*(?:sans-)?serif\s*(?:,|$)/i;
 
   function injectCSS() {
     if (!document.styleSheets) return;
@@ -76,11 +76,11 @@
       return calls;
     }
 
-    // Maps custom property name -> true only if every observed definition is sans-serif.
-    // `?? true` starts a newly encountered variable as eligible until a non-sans
+    // Maps custom property name -> true only if every observed definition is serif or sans-serif.
+    // `?? true` starts a newly encountered variable as eligible until an ineligible
     // definition disproves it, preventing false positives when e.g. :root sets
-    // sans-serif and .code sets monospace.
-    const varIsSansSerif = new Map();
+    // a matching family and .code sets monospace.
+    const varIsSerifFamily = new Map();
 
     // Pass 1: Collect custom property definitions
     for (const rule of styleRules) {
@@ -92,16 +92,16 @@
         if (!prop.startsWith("--")) continue;
 
         const val = style.getPropertyValue(prop).trim();
-        const isSans =
-          SANS_SERIF_REGEX.test(val) && !EMOJI_FONTS_REGEX.test(val);
-        varIsSansSerif.set(prop, (varIsSansSerif.get(prop) ?? true) && isSans);
+        const isSerifFamily =
+          SERIF_FAMILY_REGEX.test(val) && !EMOJI_FONTS_REGEX.test(val);
+        varIsSerifFamily.set(prop, (varIsSerifFamily.get(prop) ?? true) && isSerifFamily);
       }
     }
 
-    // Checks whether a font-family declaration directly includes sans-serif
-    // or references a sans-serif custom property (including nested var() fallbacks).
-    function matchesSansSerifOrVar(fontValue, visited = new Set()) {
-      if (SANS_SERIF_REGEX.test(fontValue)) return true;
+    // Checks whether a font-family declaration directly includes serif or sans-serif
+    // or references a matching custom property (including nested var() fallbacks).
+    function matchesSerifFamilyOrVar(fontValue, visited = new Set()) {
+      if (SERIF_FAMILY_REGEX.test(fontValue)) return true;
       if (!/var\(/i.test(fontValue)) return false;
 
       for (const { name, fallback } of extractVarCalls(fontValue)) {
@@ -109,11 +109,11 @@
         if (visited.has(name)) continue;
         visited.add(name);
 
-        if (varIsSansSerif.get(name) === true) return true;
+        if (varIsSerifFamily.get(name) === true) return true;
         if (
           fallback &&
           !EMOJI_FONTS_REGEX.test(fallback) &&
-          matchesSansSerifOrVar(fallback, visited)
+          matchesSerifFamilyOrVar(fallback, visited)
         ) {
           return true;
         }
@@ -131,7 +131,7 @@
       if (
         currentFont &&
         !EMOJI_FONTS_REGEX.test(currentFont) &&
-        matchesSansSerifOrVar(currentFont)
+        matchesSerifFamilyOrVar(currentFont)
       ) {
         try {
           style.setProperty(
