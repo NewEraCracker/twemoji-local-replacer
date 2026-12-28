@@ -8,12 +8,9 @@ Full release notes and downloadable builds are available on [GitHub Releases](ht
 
 ## 1.7.1 - Unreleased
 
-### Added
-
-- Generated a `Twemoji Prepend` `@font-face` rule in `twemoji.css` scoped to dedicated non-BMP emoji code points (plus `U+200D` Zero Width Joiner and `U+FE0F` Variation Selector-16) so pictographs render as Twemoji without overriding standard digits, punctuation, or symbols.
-
 ### Fixed
 
+- Generated a `Twemoji Prepend` `@font-face` rule in `twemoji.css` scoped to dedicated non-BMP emoji code points (plus `U+200D` Zero Width Joiner and `U+FE0F` Variation Selector-16) so pictographs render as Twemoji without overriding standard digits, punctuation, or symbols.
 - Prepended `"Twemoji Prepend"` alongside appending `"Segoe UI Emoji"` in `fallback.js` so Supplementary Multilingual Plane emojis (such as `U+1F930` Pregnant Woman) resolve to Twemoji before generic `serif` and `sans-serif` system fallbacks can intercept them.
 - Updated `scheduleFontRefresh()` in `fallback.js` to toggle `fontKerning` on `document.body` (falling back to `document.documentElement`) to ensure reliable font cache invalidation after web fonts load.
 
