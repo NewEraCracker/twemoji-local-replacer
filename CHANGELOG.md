@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 
 Full release notes and downloadable builds are available on [GitHub Releases](https://github.com/NewEraCracker/twemoji-local-replacer/releases).
 
-## [1.7.0] - Unreleased
+## 1.7.0 - 2026-12-28
 
 ### Fixed
 - Replaced recursive CSS custom property resolution with an iterative stack (`MAX_VAR_STEPS = 64`) to prevent call stack overflow on deeply nested `var()` rules.
@@ -14,7 +14,7 @@ Full release notes and downloadable builds are available on [GitHub Releases](ht
 ### Changed
 - Added `homepage_url` to `manifest.json` and streamlined the `README.md` summary.
 
-## [1.6.3] - 2026-12-27
+## 1.6.3 - 2026-12-27
 
 **Note:** The entries below summarize all cumulative changes introduced across releases (`v1.0.2` through `v1.6.3`) since the project was forked from `auspiceshirley/twitter-twemoji-local-replacer`.
 
@@ -40,7 +40,7 @@ Full release notes and downloadable builds are available on [GitHub Releases](ht
 - Removed legacy `https://twitter.com*` content script match (superseded by `https://x.com*` and `<all_urls>`).
 - Removed static `icon.png` and `requirements.txt` in favor of build-time SVG rasterization.
 
-## [1.0.1] - 2026-09-08
+## 1.0.1 - 2026-09-08
 
 ### Added
 - Initial release replacing emojis on Twitter/X with embedded Base64 Twemoji images (`main.js` and `main.py`).
