@@ -140,7 +140,7 @@
         try {
           style.setProperty(
             "font-family",
-            `${currentFont}, "Segoe UI Emoji"`,
+            `"Twemoji Prepend", ${currentFont}, "Segoe UI Emoji"`,
             style.getPropertyPriority("font-family")
           );
           modified = true;
@@ -180,7 +180,7 @@
     const currentFont = view.getComputedStyle(element)?.fontFamily;
     if (!currentFont || EMOJI_FONTS_REGEX.test(currentFont)) return null;
 
-    return [element, `${currentFont}, "Segoe UI Emoji"`];
+    return [element, `"Twemoji Prepend", ${currentFont}, "Segoe UI Emoji"`];
   }
 
   /**
@@ -274,7 +274,7 @@
       pendingFontRefresh = false;
 
       if (!isContextValid() || !document.defaultView) return;
-      const root = document.documentElement;
+      const root = document.body || document.documentElement;
       if (!root?.style || !root.isConnected) return;
 
       const prev = root.style.fontKerning;
