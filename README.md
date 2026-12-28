@@ -30,11 +30,11 @@ Refer to the GitHub Actions workflow in [`.github/workflows/build.yaml`](.github
 
 ## Fallback Limitations
 
-For websites that do not declare a native emoji font in their stylesheets, the extension first patches accessible `font-family` CSS rules using either `serif` or `sans-serif` at startup (resolving `var()` references where possible), and dynamically appends a fallback emoji font to any remaining elements containing emoji characters.
+For websites that do not declare a native emoji font in their stylesheets, the extension first patches accessible `font-family` CSS rules using either `serif` or `sans-serif` at startup (resolving `var()` references where possible), and dynamically applies a fallback emoji font to any remaining elements containing emoji characters.
 
 Because custom font stacks, nested rules, cross-origin stylesheets, and dynamically injected styles cannot be patched upfront, keep the following limitations in mind:
 
-- **Font stack priority:** Because the emoji font is appended to the *end* of an element's existing font stack, in both stylesheet rules and inline styles, any preceding web or system font that includes monochrome Unicode symbols will render first instead of Twemoji.
+- **Font stack priority:** While most modern emojis take priority at the front of an element's font stack, classic symbol emojis are only added to the end so they don't override regular text or punctuation. Because of this, any preceding web or system font that includes monochrome Unicode symbols will render first instead of Twemoji.
 - **CSS `!important` rules:** The element-level fallback applies an inline font rule without `!important`, so page stylesheets that enforce fonts with `!important` will take precedence.
 - **Excludes interactive, form, and embedded elements:** To preserve native IME typing performance, input stability, and code formatting, the element-level fallback intentionally skips form fields, editable text areas, buttons, code blocks, and embedded media (such as SVGs, canvases, and iframes). Additionally, isolated web components (Shadow DOM) are not scanned.
 - **One-time element evaluation:** Elements are evaluated once when first detected with an emoji. If a site's script dynamically overwrites an element's font afterward, the fallback will not be reapplied.
