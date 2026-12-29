@@ -1,6 +1,7 @@
 (function () {
   "use strict";
 
+  const FIRST_EMOJI_FONT_REGEX = /^\s*["']?(?:Twemoji Prepend|Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji)["']?\s*(?:,|$)/i;
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
   const SERIF_FAMILY_REGEX = /(?:^|,)\s*(?:sans-)?serif\s*(?:,|$)/i;
 
@@ -176,11 +177,15 @@
     const view = element.ownerDocument?.defaultView;
     if (!view) return null;
 
-    // Only append if it isn't already using one of the overridden emoji fonts
     const currentFont = view.getComputedStyle(element)?.fontFamily;
-    if (!currentFont || EMOJI_FONTS_REGEX.test(currentFont)) return null;
+    if (!currentFont) return null;
 
-    return [element, `"Twemoji Prepend", ${currentFont}, "Segoe UI Emoji"`];
+    // Add Twemoji at the start if missing, and append fallback if no emoji font is present
+    const prefix = !FIRST_EMOJI_FONT_REGEX.test(currentFont) ? '"Twemoji Prepend", ' : "";
+    const suffix = !EMOJI_FONTS_REGEX.test(currentFont) ? ', "Segoe UI Emoji"' : "";
+    if (!prefix && !suffix) return null;
+
+    return [element, (prefix + currentFont + suffix)];
   }
 
   /**
