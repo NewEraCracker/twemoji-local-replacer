@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 
 Full release notes and downloadable builds are available on [GitHub Releases](https://github.com/NewEraCracker/twemoji-local-replacer/releases).
 
-## 1.7.2 - Unreleased
+## 1.7.2 - 2026-12-30
 
 ### Fixed
 - Updated `getFontUpdate()` in `fallback.js` to prepend `"Twemoji Prepend"` when non-emoji fonts precede declared emoji fonts (such as `"Segoe UI Emoji"` or `"Noto Color Emoji"`), while skipping elements that already lead with an overridden emoji font to avoid unnecessary DOM writes on emoji-heavy sites.
+
+### Changed
+- Reordered the `TreeWalker` node filter in `main.js` to check for already-processed `IMG` and `data-twemoji-img` elements before running `closest(EXCLUDED_SELECTOR)`, avoiding redundant ancestor DOM traversal.
 
 ## 1.7.1 - 2026-12-29
 
