@@ -272,6 +272,11 @@
         const parent = node.parentElement;
         if (typeof parent?.style?.setProperty !== "function") return NodeFilter.FILTER_REJECT;
 
+        // Skip elements we've already processed
+        if (parent.tagName?.toUpperCase() === "IMG" || parent.dataset?.twemojiImg) {
+          return NodeFilter.FILTER_REJECT;
+        }
+
         // closest() checks the parent itself as well as its ancestors, so this
         // covers script/style/textarea/input, editable areas, and any code/pre
         // block, including nested elements inside them.
@@ -279,11 +284,6 @@
           parent.isContentEditable ||
           (parent.closest && parent.closest(EXCLUDED_SELECTOR))
         ) {
-          return NodeFilter.FILTER_REJECT;
-        }
-
-        // Skip elements we've already processed
-        if (parent.tagName?.toUpperCase() === "IMG" || parent.dataset?.twemojiImg) {
           return NodeFilter.FILTER_REJECT;
         }
 
