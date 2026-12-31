@@ -53,3 +53,4 @@ jobs:
         with:
           name: twemoji-local-replacer
           path: output/*
+          compression-level: 7
