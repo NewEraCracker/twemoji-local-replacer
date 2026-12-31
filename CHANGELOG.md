@@ -14,6 +14,7 @@ Full release notes and downloadable builds are available on [GitHub Releases](ht
 ### Changed
 - **Frame-aligned fallback flushes:** `fallback.js` now batches visible DOM mutations with a 32ms timer before running reads and writes inside `requestAnimationFrame` (skipping `rAF` while hidden).
 - **WeakRef mutation & replacement queues:** Pending DOM targets (`fallback.js`, `main.js`) and async text nodes awaiting emoji map data (`main.js`) are now held via `WeakRef` so detached elements can be garbage-collected before flushes run.
+- **Subtree pruning & early mutation filtering:** Updated `fallback.js`'s `TreeWalker` to prune excluded and already-processed subtrees upfront (removing the redundant `textContent` scan) and skipped excluded elements early in `collectTargets` (`fallback.js`, `main.js`).
 
 ## 1.7.2 - 2026-12-30
 

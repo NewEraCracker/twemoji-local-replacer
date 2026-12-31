@@ -153,8 +153,8 @@
 
     // Force Blink to invalidate cached FontDescription when new fallbacks are applied.
     if (modified) {
-      // Check synchronously while web fonts are still in flight so we don't miss
-      // fast font loads before status becomes "loaded" and skips the flush.
+      // Run synchronously so we either catch active font loads or attach the
+      // late-loading listener immediately.
       scheduleFontRefresh();
     }
   }
@@ -225,7 +225,7 @@
   // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
   const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
 
-  // Shared exclusion selector so the TreeWalker filter and root-level skip stay in sync.
+  // Shared exclusion selector so collectTargets, the root-level closest() check and TreeWalker matches() stay in sync.
   // Using closest() catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
   const EXCLUDED_SELECTOR =
     '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
@@ -306,46 +306,39 @@
       if (!rootNode) return;
     }
 
-    // Fast-path skip if the mutation root itself is already inside an
+    // Fast-path skip if the mutation root was already processed or is inside an
     // editable field or excluded element (such as <code> or <pre>).
     if (
       rootNode.nodeType === Node.ELEMENT_NODE &&
-      (rootNode.isContentEditable ||
+      (processedElements.has(rootNode) ||
+        rootNode.isContentEditable ||
         (rootNode.closest && rootNode.closest(EXCLUDED_SELECTOR)))
     ) {
       return;
     }
 
-    // Skip subtrees with no emoji before building the TreeWalker
-    if (
-      rootNode !== document.documentElement &&
-      rootNode !== document.body &&
-      !EMOJI_TEST.test(rootNode.textContent || "")
-    ) {
-      return;
-    }
-
-    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
+    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          /*
+           * Skip already-processed elements, editable fields, and excluded tags
+           * (such as <code>, <pre>, or form controls) via matches().
+           *
+           * Returning FILTER_REJECT on an element prunes its entire descendant
+           * subtree, so nested children don't need to be checked individually.
+           */
+          if (
+            processedElements.has(node) ||
+            node.isContentEditable ||
+            (node.matches && node.matches(EXCLUDED_SELECTOR))
+          ) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_SKIP;
+        }
+
         const parent = node.parentElement;
-        if (typeof parent?.style?.setProperty !== "function") return NodeFilter.FILTER_REJECT;
-
-        // Skip elements we've already processed
-        if (processedElements.has(parent)) {
-          return NodeFilter.FILTER_REJECT;
-        }
-
-        // closest() checks the parent itself as well as its ancestors, so this
-        // covers script/style/textarea/input, editable areas, and any code/pre
-        // block, including nested elements inside them.
-        if (
-          parent.isContentEditable ||
-          (parent.closest && parent.closest(EXCLUDED_SELECTOR))
-        ) {
-          return NodeFilter.FILTER_REJECT;
-        }
-
-        return EMOJI_TEST.test(node.nodeValue)
+        return (typeof parent?.style?.setProperty === "function" && EMOJI_TEST.test(node.nodeValue))
           ? NodeFilter.FILTER_ACCEPT
           : NodeFilter.FILTER_SKIP;
       },
@@ -389,6 +382,17 @@
         if (!node.isConnected) continue;
 
         if (node.nodeType === Node.ELEMENT_NODE) {
+          /*
+           * Skip already-processed elements, editable fields, and excluded tags
+           * (such as <code>, <pre>, or form controls) via matches().
+           */
+          if (
+            processedElements.has(node) ||
+            node.isContentEditable ||
+            (node.matches && node.matches(EXCLUDED_SELECTOR))
+          ) {
+            continue;
+          }
           addTarget(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
