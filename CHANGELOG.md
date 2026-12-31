@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 
 Full release notes and downloadable builds are available on [GitHub Releases](https://github.com/NewEraCracker/twemoji-local-replacer/releases).
 
+## 1.7.3 - 2026-12-31
+
+### Fixed
+- **Font refresh listener lifecycle:** Properly latch `fontRefreshQueued` and clean up pending `"loading"` listeners on `pause()` in `fallback.js`.
+
+### Changed
+- **Frame-aligned fallback flushes:** `fallback.js` now batches visible DOM mutations with a 32ms timer before running reads and writes inside `requestAnimationFrame` (skipping `rAF` while hidden).
+- **WeakRef mutation & replacement queues:** Pending DOM targets (`fallback.js`, `main.js`) and async text nodes awaiting emoji map data (`main.js`) are now held via `WeakRef` so detached elements can be garbage-collected before flushes run.
+
 ## 1.7.2 - 2026-12-30
 
 ### Fixed

@@ -293,31 +293,43 @@
       },
     });
 
+    // Store WeakRefs so detached text nodes can be collected while emoji data loads
     const nodesToReplace = [];
 
     while (walker.nextNode()) {
       if (!pendingNodes.has(walker.currentNode)) {
         pendingNodes.add(walker.currentNode);
-        nodesToReplace.push(walker.currentNode);
+        nodesToReplace.push(new WeakRef(walker.currentNode));
       }
     }
-
     if (nodesToReplace.length === 0) return;
 
     ensureEmojiMap()
       .then(() => {
         if (!isContextValid()) return;
-        nodesToReplace.forEach(replaceEmojiInNode);
+        // Skip nodes that were garbage-collected or detached while emoji data loaded
+        for (const ref of nodesToReplace) {
+          const node = ref.deref();
+          if (node?.isConnected) replaceEmojiInNode(node);
+        }
       })
       .catch((err) => {
         if (isContextValid()) {
           console.warn("Emoji data failed to load:", err);
         }
       })
-      .finally(() => nodesToReplace.forEach((node) => pendingNodes.delete(node)));
+      .finally(() => {
+        // Only delete entries that are still alive; collected nodes vanish from WeakSet automatically
+        for (const ref of nodesToReplace) {
+          const node = ref.deref();
+          if (node) pendingNodes.delete(node);
+        }
+      });
   }
 
-  function collectTargets(records, targetSet = new Set()) {
+  // Collect connected elements (or parent elements of text nodes) from childList
+  // mutations and pass them to the queue callback.
+  function collectTargets(records, addTarget) {
     for (const record of records) {
       if (record.type !== "childList") continue;
 
@@ -326,16 +338,15 @@
 
         if (node.nodeType === Node.ELEMENT_NODE) {
           if (node.matches && node.matches("img.twemoji-img")) continue;
-          targetSet.add(node);
+          addTarget(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
           node.parentNode?.isConnected
         ) {
-          targetSet.add(node.parentNode);
+          addTarget(node.parentNode);
         }
       }
     }
-    return targetSet;
   }
 
   // Prune targets already covered by an ancestor target in the same batch,
@@ -368,7 +379,17 @@
     if (!root?.style || !document.defaultView) return;
     injectCSS();
 
+    // Store WeakRefs so detached nodes aren't kept alive while background flushes are throttled
     let domQueue = new Set();
+    let queuedRefs = new WeakSet();
+
+    function enqueueTarget(node) {
+      if (!queuedRefs.has(node)) {
+        queuedRefs.add(node);
+        domQueue.add(new WeakRef(node));
+      }
+    }
+
     // Holds the active canceller (rAF or setTimeout) and acts as the scheduled lock
     let cancelFlush = null;
 
@@ -396,13 +417,23 @@
       if (domQueue.size === 0) return;
       const batch = domQueue;
       domQueue = new Set();
-      processTargets(batch);
+      queuedRefs = new WeakSet();
+
+      // Unwrap live nodes; entries already collected by GC return undefined
+      const liveTargets = new Set();
+      for (const ref of batch) {
+        const node = ref.deref();
+        if (node?.isConnected) {
+          liveTargets.add(node);
+        }
+      }
+      processTargets(liveTargets);
     }
 
     const observer = new MutationObserver((records) => {
       if (!isContextValid()) return teardown();
 
-      collectTargets(records, domQueue);
+      collectTargets(records, enqueueTarget);
       if (domQueue.size > 0) scheduleFlush();
     });
 
@@ -414,9 +445,10 @@
 
     // Suspend work on navigation/bfcache freeze without stripping pageshow recovery
     function pause() {
+      observer.disconnect();
       stopFlush();
       domQueue.clear();
-      observer.disconnect();
+      queuedRefs = new WeakSet();
     }
 
     // Permanent shutdown when the extension context is invalidated

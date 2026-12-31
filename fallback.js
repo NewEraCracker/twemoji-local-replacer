@@ -246,16 +246,13 @@
    * on the root element and reading its computed value forces Blink to rebuild
    * its `FontDescription` and re-evaluate the fallback stack.
    */
-  let pendingFontRefresh = false;
   let fontRefreshQueued = false;
-
-  function cancelFontRefresh() {
-    fontRefreshQueued = false;
-    document.fonts?.removeEventListener("loading", scheduleFontRefresh);
-  }
+  let cancelFontRefresh = null;
 
   function scheduleFontRefresh() {
-    if (pendingFontRefresh || typeof document.fonts?.ready?.then !== "function") return;
+    if (fontRefreshQueued || !isContextValid() || typeof document.fonts?.ready?.then !== "function") {
+      return;
+    }
     /**
      * Only schedule a root `fontKerning` flush while fonts are actively loading.
      * Toggling root `fontKerning` forces a full-document style recalculation.
@@ -265,29 +262,38 @@
      * latched to `true` so later SPA navigations and DOM bursts (such as channel
      * switches or message insertions) skip the flush permanently.
      */
-    if (document.fonts.status === "loaded") {
-      if (!fontRefreshQueued) {
-        fontRefreshQueued = true;
-        document.fonts.addEventListener("loading", scheduleFontRefresh, { once: true });
-      }
-      return;
+    fontRefreshQueued = true;
+
+    function runFontRefresh() {
+      cancelFontRefresh = null;
+      if (!isContextValid()) return;
+
+      document.fonts.ready.then(() => requestAnimationFrame(() => {
+        if (!isContextValid() || !document.defaultView) return;
+        const root = document.body || document.documentElement;
+        if (!root?.style || !root.isConnected) return;
+
+        const prev = root.style.fontKerning;
+        const computed = document.defaultView.getComputedStyle(root)?.fontKerning || prev;
+        root.style.fontKerning = computed === "normal" ? "auto" : "normal";
+        void document.defaultView.getComputedStyle(root)?.fontKerning;
+        root.style.fontKerning = prev;
+      }));
     }
-    // Mark as in-flight and queued to block repeat calls after fonts settle
-    pendingFontRefresh = fontRefreshQueued = true;
 
-    document.fonts.ready.then(() => requestAnimationFrame(() => {
-      pendingFontRefresh = false;
-
-      if (!isContextValid() || !document.defaultView) return;
-      const root = document.body || document.documentElement;
-      if (!root?.style || !root.isConnected) return;
-
-      const prev = root.style.fontKerning;
-      const computed = document.defaultView.getComputedStyle(root)?.fontKerning || prev;
-      root.style.fontKerning = computed === "normal" ? "auto" : "normal";
-      void document.defaultView.getComputedStyle(root)?.fontKerning;
-      root.style.fontKerning = prev;
-    }));
+    if (document.fonts.status === "loaded") {
+      // Defer the flush until a late `@font-face` starts loading, and allow pause()
+      // to remove this listener and reset the latch if the page freezes first
+      document.fonts.addEventListener("loading", runFontRefresh, { once: true });
+      cancelFontRefresh = () => {
+        document.fonts?.removeEventListener("loading", runFontRefresh);
+        cancelFontRefresh = null;
+        fontRefreshQueued = false;
+      };
+    } else {
+      // Fonts are actively loading; flush once document.fonts.ready resolves
+      runFontRefresh();
+    }
   }
 
   function parseNode(rootNode) {
@@ -373,7 +379,9 @@
     }
   }
 
-  function collectTargets(records, targetSet = new Set()) {
+  // Collect connected elements (or parent elements of text nodes) from childList
+  // mutations and pass them to the queue callback.
+  function collectTargets(records, addTarget) {
     for (const record of records) {
       if (record.type !== "childList") continue;
 
@@ -381,16 +389,15 @@
         if (!node.isConnected) continue;
 
         if (node.nodeType === Node.ELEMENT_NODE) {
-          targetSet.add(node);
+          addTarget(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
           node.parentNode?.isConnected
         ) {
-          targetSet.add(node.parentNode);
+          addTarget(node.parentNode);
         }
       }
     }
-    return targetSet;
   }
 
   // Prune targets already covered by an ancestor target in the same batch,
@@ -423,7 +430,17 @@
     if (!root?.style || !document.defaultView) return;
     injectCSS();
 
+    // Store WeakRefs so detached nodes aren't kept alive while background flushes are throttled
     let domQueue = new Set();
+    let queuedRefs = new WeakSet();
+
+    function enqueueTarget(node) {
+      if (!queuedRefs.has(node)) {
+        queuedRefs.add(node);
+        domQueue.add(new WeakRef(node));
+      }
+    }
+
     // Holds the active canceller and acts as the scheduled lock
     let cancelFlush = null;
 
@@ -435,12 +452,27 @@
     function scheduleFlush() {
       if (cancelFlush || domQueue.size === 0) return;
 
-      // Batches DOM changes with a timer instead of requestAnimationFrame.
+      // Batches DOM changes with a timer before aligning visible work with rAF.
       // 32ms (~2 frames at 60Hz) coalesces rapid bursts without visible emoji flash;
-      // background tabs use a longer delay to reduce work while hidden.
+      // background tabs use a longer delay to reduce work, and skip rAF while hidden.
       const delay = document.hidden ? 120 : 32;
-      const id = setTimeout(flushQueue, delay);
-      cancelFlush = () => clearTimeout(id);
+      let rafId = 0;
+
+      const timerId = setTimeout(() => {
+        // Re-check visibility when the timer fires: if the tab moved to the
+        // background mid-wait, flush immediately because rAF is paused while hidden
+        if (document.hidden) {
+          flushQueue();
+          return;
+        }
+        rafId = requestAnimationFrame(flushQueue);
+      }, delay);
+
+      // Cancel both stages since either the timer or the follow-up rAF may be active
+      cancelFlush = () => {
+        clearTimeout(timerId);
+        if (rafId) cancelAnimationFrame(rafId);
+      };
     }
 
     function flushQueue() {
@@ -450,13 +482,23 @@
       if (domQueue.size === 0) return;
       const batch = domQueue;
       domQueue = new Set();
-      processTargets(batch);
+      queuedRefs = new WeakSet();
+
+      // Unwrap live nodes; entries already collected by GC return undefined
+      const liveTargets = new Set();
+      for (const ref of batch) {
+        const node = ref.deref();
+        if (node?.isConnected) {
+          liveTargets.add(node);
+        }
+      }
+      processTargets(liveTargets);
     }
 
     const observer = new MutationObserver((records) => {
       if (!isContextValid()) return teardown();
 
-      collectTargets(records, domQueue);
+      collectTargets(records, enqueueTarget);
       if (domQueue.size > 0) scheduleFlush();
     });
 
@@ -468,10 +510,11 @@
 
     // Suspend work on navigation/bfcache freeze without stripping pageshow recovery
     function pause() {
-      stopFlush();
-      domQueue.clear();
       observer.disconnect();
-      cancelFontRefresh();
+      stopFlush();
+      cancelFontRefresh?.();
+      domQueue.clear();
+      queuedRefs = new WeakSet();
     }
 
     // Permanent shutdown when the extension context is invalidated
