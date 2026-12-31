@@ -265,11 +265,18 @@
     fontRefreshQueued = true;
 
     function runFontRefresh() {
-      cancelFontRefresh = null;
+      let aborted = false;
+      cancelFontRefresh = () => {
+        aborted = true;
+        cancelFontRefresh = null;
+        fontRefreshQueued = false;
+      };
       if (!isContextValid()) return;
 
       document.fonts.ready.then(() => requestAnimationFrame(() => {
-        if (!isContextValid() || !document.defaultView) return;
+        if (aborted || !isContextValid() || !document.defaultView) return;
+        cancelFontRefresh = null;
+
         const root = document.body || document.documentElement;
         if (!root?.style || !root.isConnected) return;
 
