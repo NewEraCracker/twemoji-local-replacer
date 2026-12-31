@@ -303,6 +303,13 @@
     }
   }
 
+  // Reusable predicate across parseNode, collectTargets, and TreeWalker
+  function isSkippedElement(el, checkAncestors = false) {
+    if (processedElements.has(el) || el.isContentEditable) return true;
+    const selectorCheck = checkAncestors ? el.closest : el.matches;
+    return Boolean(selectorCheck?.call(el, EXCLUDED_SELECTOR));
+  }
+
   function parseNode(rootNode) {
     if (!rootNode?.isConnected || !isContextValid()) return;
 
@@ -317,9 +324,7 @@
     // editable field or excluded element (such as <code> or <pre>).
     if (
       rootNode.nodeType === Node.ELEMENT_NODE &&
-      (processedElements.has(rootNode) ||
-        rootNode.isContentEditable ||
-        (rootNode.closest && rootNode.closest(EXCLUDED_SELECTOR)))
+      isSkippedElement(rootNode, true)
     ) {
       return;
     }
@@ -334,18 +339,14 @@
            * Returning FILTER_REJECT on an element prunes its entire descendant
            * subtree, so nested children don't need to be checked individually.
            */
-          if (
-            processedElements.has(node) ||
-            node.isContentEditable ||
-            (node.matches && node.matches(EXCLUDED_SELECTOR))
-          ) {
-            return NodeFilter.FILTER_REJECT;
-          }
-          return NodeFilter.FILTER_SKIP;
+          return isSkippedElement(node)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_SKIP;
         }
-
         const parent = node.parentElement;
-        return (typeof parent?.style?.setProperty === "function" && EMOJI_TEST.test(node.nodeValue))
+        const isStylable = typeof parent?.style?.setProperty === "function";
+
+        return isStylable && EMOJI_TEST.test(node.nodeValue)
           ? NodeFilter.FILTER_ACCEPT
           : NodeFilter.FILTER_SKIP;
       },
@@ -393,17 +394,12 @@
            * Skip already-processed elements, editable fields, and excluded tags
            * (such as <code>, <pre>, or form controls) via matches().
            */
-          if (
-            processedElements.has(node) ||
-            node.isContentEditable ||
-            (node.matches && node.matches(EXCLUDED_SELECTOR))
-          ) {
-            continue;
-          }
+          if (isSkippedElement(node)) continue;
           addTarget(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
-          node.parentNode?.isConnected
+          node.parentNode?.isConnected &&
+          !isSkippedElement(node.parentNode)
         ) {
           addTarget(node.parentNode);
         }
