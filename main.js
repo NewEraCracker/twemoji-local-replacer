@@ -307,6 +307,7 @@
     ensureEmojiMap()
       .then(() => {
         if (!isContextValid()) return;
+        // Skip nodes that were garbage-collected or detached while emoji data loaded
         for (const ref of nodesToReplace) {
           const node = ref.deref();
           if (node?.isConnected) replaceEmojiInNode(node);
@@ -318,6 +319,7 @@
         }
       })
       .finally(() => {
+        // Only delete entries that are still alive; collected nodes vanish from WeakSet automatically
         for (const ref of nodesToReplace) {
           const node = ref.deref();
           if (node) pendingNodes.delete(node);
@@ -443,10 +445,10 @@
 
     // Suspend work on navigation/bfcache freeze without stripping pageshow recovery
     function pause() {
+      observer.disconnect();
       stopFlush();
       domQueue.clear();
       queuedRefs = new WeakSet();
-      observer.disconnect();
     }
 
     // Permanent shutdown when the extension context is invalidated

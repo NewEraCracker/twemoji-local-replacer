@@ -282,15 +282,18 @@
     }
 
     if (document.fonts.status === "loaded") {
+      // Defer the flush until a late `@font-face` starts loading, and allow pause()
+      // to remove this listener and reset the latch if the page freezes first
       document.fonts.addEventListener("loading", runFontRefresh, { once: true });
       cancelFontRefresh = () => {
         document.fonts?.removeEventListener("loading", runFontRefresh);
         cancelFontRefresh = null;
         fontRefreshQueued = false;
       };
-      return;
+    } else {
+      // Fonts are actively loading; flush once document.fonts.ready resolves
+      runFontRefresh();
     }
-    runFontRefresh();
   }
 
   function parseNode(rootNode) {
@@ -456,6 +459,8 @@
       let rafId = 0;
 
       const timerId = setTimeout(() => {
+        // Re-check visibility when the timer fires: if the tab moved to the
+        // background mid-wait, flush immediately because rAF is paused while hidden
         if (document.hidden) {
           flushQueue();
           return;
@@ -463,6 +468,7 @@
         rafId = requestAnimationFrame(flushQueue);
       }, delay);
 
+      // Cancel both stages since either the timer or the follow-up rAF may be active
       cancelFlush = () => {
         clearTimeout(timerId);
         if (rafId) cancelAnimationFrame(rafId);
@@ -504,11 +510,11 @@
 
     // Suspend work on navigation/bfcache freeze without stripping pageshow recovery
     function pause() {
+      observer.disconnect();
       stopFlush();
+      cancelFontRefresh?.();
       domQueue.clear();
       queuedRefs = new WeakSet();
-      observer.disconnect();
-      cancelFontRefresh?.();
     }
 
     // Permanent shutdown when the extension context is invalidated
