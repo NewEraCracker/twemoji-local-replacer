@@ -137,12 +137,12 @@
   // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
   const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
 
-  // Shared exclusion selector so the TreeWalker filter, root-level skip,
+  // Shared exclusion selector so collectTargets, the TreeWalker filter, root-level skip,
   // and async re-check in replaceEmojiInNode stay in sync. Using closest()
   // catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
   const EXCLUDED_SELECTOR =
     '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
-    'select, option, optgroup, noscript, svg, iframe, canvas, ' +
+    'img.twemoji-img, select, option, optgroup, noscript, svg, iframe, canvas, ' +
     '[role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], ' +
     '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"]';
 
@@ -337,7 +337,16 @@
         if (!node.isConnected) continue;
 
         if (node.nodeType === Node.ELEMENT_NODE) {
-          if (node.matches && node.matches("img.twemoji-img")) continue;
+          /*
+           * Skip injected Twemoji images, editable fields, and excluded tags
+           * (such as <code>, <pre>, or form controls) via matches().
+           */
+          if (
+            node.isContentEditable ||
+            (node.matches && node.matches(EXCLUDED_SELECTOR))
+          ) {
+            continue;
+          }
           addTarget(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
