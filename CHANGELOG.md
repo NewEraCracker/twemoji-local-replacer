@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 
 Full release notes and downloadable builds are available on [GitHub Releases](https://github.com/NewEraCracker/twemoji-local-replacer/releases).
 
+## 1.7.4 - 2027-01-01
+
+### Changed
+- **Optimized `TreeWalker` pruning and unified exclusion checks:**
+  - Prune excluded subtrees at element level using `SHOW_ELEMENT | SHOW_TEXT` in `main.js`.
+  - Centralize direct (`matches()`) and ancestor (`closest()`) exclusion checks into `isSkippedElement()` across both scripts.
+  - Add early `childElementCount <= 2` fast-path check for root `textContent` processing.
+  - Filter excluded text-node parents early in `collectTargets()`.
+  - Align section layout and comments between `main.js` and `fallback.js` for better maintainability.
+
 ## 1.7.3 - 2026-12-31
 
 ### Fixed
