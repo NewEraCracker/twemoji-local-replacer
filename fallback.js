@@ -1,6 +1,40 @@
 (function () {
   "use strict";
 
+  // Cross-browser extension API & context lifecycle guard
+  const runtimeApi =
+    (typeof browser !== "undefined" &&
+      browser?.runtime?.getURL &&
+      browser.runtime) ||
+    (typeof chrome !== "undefined" &&
+      chrome?.runtime?.getURL &&
+      chrome.runtime) ||
+    null;
+
+  function isContextValid() {
+    try {
+      return Boolean(runtimeApi?.id);
+    } catch {
+      return false;
+    }
+  }
+
+  // Shared exclusion selector so collectTargets, the root-level closest() check and TreeWalker matches() stay in sync.
+  // Using closest() catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
+  const EXCLUDED_SELECTOR =
+    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
+    'select, option, optgroup, button, [role="button"], [role="menuitem"], [role="tab"], ' +
+    '[role="option"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], ' +
+    '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"], ' +
+    'noscript, svg, iframe, canvas, [role="menu"], [role="listbox"], [role="tooltip"]';
+
+  const EMOJI_REGEX =
+    /(?:[#*0-9]\uFE0F?\u20E3|[©®\u2122]\uFE0F|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
+
+  // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
+  const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
+
+  // Stylesheet & Resource Setup
   const FIRST_EMOJI_FONT_REGEX = /^\s*["']?(?:Twemoji Prepend|Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji)["']?\s*(?:,|$)/i;
   const EMOJI_FONTS_REGEX = /Segoe UI Emoji|Noto Color Emoji|Apple Color Emoji/i;
   const SERIF_FAMILY_REGEX = /(?:^|,)\s*(?:sans-)?serif\s*(?:,|$)/i;
@@ -164,6 +198,14 @@
   // rechecked if their styles change later.
   const processedElements = new WeakSet();
 
+  // Reusable predicate across parseNode, collectTargets, and TreeWalker
+  function isSkippedElement(el, checkAncestors = false) {
+    if (processedElements.has(el) || el.isContentEditable) return true;
+    // closest() matches the element and its ancestors, covering nested nodes in excluded blocks
+    const selectorCheck = checkAncestors ? el.closest : el.matches;
+    return Boolean(selectorCheck?.call(el, EXCLUDED_SELECTOR));
+  }
+
   /**
    * Pass 1: DOM read-only ("dry run" to find elements that need the fallback)
    *
@@ -200,39 +242,6 @@
       element.style.setProperty("font-family", nextFont);
     }
   }
-
-  // Cross-browser extension API & context lifecycle guard
-  const runtimeApi =
-    (typeof browser !== "undefined" &&
-      browser?.runtime?.getURL &&
-      browser.runtime) ||
-    (typeof chrome !== "undefined" &&
-      chrome?.runtime?.getURL &&
-      chrome.runtime) ||
-    null;
-
-  function isContextValid() {
-    try {
-      return Boolean(runtimeApi?.id);
-    } catch {
-      return false;
-    }
-  }
-
-  const EMOJI_REGEX =
-    /(?:[#*0-9]\uFE0F?\u20E3|[©®\u2122]\uFE0F|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
-
-  // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
-  const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
-
-  // Shared exclusion selector so collectTargets, the root-level closest() check and TreeWalker matches() stay in sync.
-  // Using closest() catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
-  const EXCLUDED_SELECTOR =
-    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
-    'select, option, optgroup, button, [role="button"], [role="menuitem"], [role="tab"], ' +
-    '[role="option"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], ' +
-    '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"], ' +
-    'noscript, svg, iframe, canvas, [role="menu"], [role="listbox"], [role="tooltip"]';
 
   /**
    * Work around a Chromium/Blink font fallback cache bug on initial page load.
@@ -303,13 +312,7 @@
     }
   }
 
-  // Reusable predicate across parseNode, collectTargets, and TreeWalker
-  function isSkippedElement(el, checkAncestors = false) {
-    if (processedElements.has(el) || el.isContentEditable) return true;
-    const selectorCheck = checkAncestors ? el.closest : el.matches;
-    return Boolean(selectorCheck?.call(el, EXCLUDED_SELECTOR));
-  }
-
+  // DOM Traversal & Batching
   function parseNode(rootNode) {
     if (!rootNode?.isConnected || !isContextValid()) return;
 
@@ -329,6 +332,17 @@
       return;
     }
 
+    // Skip subtrees with no emoji before building the TreeWalker
+    if (
+      rootNode !== document.documentElement &&
+      rootNode !== document.body &&
+      rootNode.childElementCount <= 2 &&
+      !EMOJI_TEST.test(rootNode.textContent || "")
+    ) {
+      return;
+    }
+
+    // Prune excluded subtrees and collect stylable text nodes containing emoji
     const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
         if (node.nodeType === Node.ELEMENT_NODE) {
@@ -430,6 +444,7 @@
     }
   }
 
+  // Observer & Page Lifecycle
   function start() {
     if (!isContextValid()) return;
 
@@ -460,7 +475,7 @@
       if (cancelFlush || domQueue.size === 0) return;
 
       // Batches DOM changes with a timer before aligning visible work with rAF.
-      // 32ms (~2 frames at 60Hz) coalesces rapid bursts without visible emoji flash;
+      // 32ms (~2 frames at 60Hz) coalesces rapid bursts with minimal visual delay;
       // background tabs use a longer delay to reduce work, and skip rAF while hidden.
       const delay = document.hidden ? 120 : 32;
       let rafId = 0;

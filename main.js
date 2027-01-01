@@ -1,6 +1,49 @@
 (function () {
   "use strict";
 
+  // Cross-browser extension API & context lifecycle guard
+  const runtimeApi =
+    (typeof browser !== "undefined" &&
+      browser?.runtime?.getURL &&
+      browser.runtime) ||
+    (typeof chrome !== "undefined" &&
+      chrome?.runtime?.getURL &&
+      chrome.runtime) ||
+    null;
+
+  function isContextValid() {
+    try {
+      return Boolean(runtimeApi?.id);
+    } catch {
+      return false;
+    }
+  }
+
+  function getResourceURL(path) {
+    if (!isContextValid()) return null;
+    try {
+      return runtimeApi.getURL(path);
+    } catch {
+      return null;
+    }
+  }
+
+  // Shared exclusion selector so collectTargets, the TreeWalker filter, root-level skip,
+  // and async re-check in replaceEmojiInNode stay in sync. Using closest()
+  // catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
+  const EXCLUDED_SELECTOR =
+    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
+    'img.twemoji-img, select, option, optgroup, noscript, svg, iframe, canvas, ' +
+    '[role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], ' +
+    '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"]';
+
+  const EMOJI_REGEX =
+    /(?:[#*0-9]\uFE0F?\u20E3|[©®\u2122]\uFE0F|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
+
+  // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
+  const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
+
+  // Stylesheet & Resource Setup
   const STYLE_ID = "twemoji-local-replacer-style";
 
   function injectCSS() {
@@ -42,33 +85,6 @@
             }
         `;
     (document.head || document.documentElement).appendChild(styleEl);
-  }
-
-  // Cross-browser extension API & context lifecycle guard
-  const runtimeApi =
-    (typeof browser !== "undefined" &&
-      browser?.runtime?.getURL &&
-      browser.runtime) ||
-    (typeof chrome !== "undefined" &&
-      chrome?.runtime?.getURL &&
-      chrome.runtime) ||
-    null;
-
-  function isContextValid() {
-    try {
-      return Boolean(runtimeApi?.id);
-    } catch {
-      return false;
-    }
-  }
-
-  function getResourceURL(path) {
-    if (!isContextValid()) return null;
-    try {
-      return runtimeApi.getURL(path);
-    } catch {
-      return null;
-    }
   }
 
   // Lazy emoji data loader. Fetches JSON chunks with two workers and merges
@@ -131,21 +147,7 @@
     return emojiMapPromise;
   }
 
-  const EMOJI_REGEX =
-    /(?:[#*0-9]\uFE0F?\u20E3|[©®\u2122]\uFE0F|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0061}-\u{E007A}]+\u{E007F}|(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?)(?:\uFE0F|\u200D(?:(?![©®\u2122])\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F1E6}-\u{1F1FF}]{2}))*/gu;
-
-  // Non-global copy: .test() never changes lastIndex, so no manual resets are needed
-  const EMOJI_TEST = new RegExp(EMOJI_REGEX.source, "u");
-
-  // Shared exclusion selector so collectTargets, the TreeWalker filter, root-level skip,
-  // and async re-check in replaceEmojiInNode stay in sync. Using closest()
-  // catches nested elements (e.g. syntax-highlighting <span>s inside <pre><code>).
-  const EXCLUDED_SELECTOR =
-    '[contenteditable="true"], [role="textbox"], textarea, input, script, style, code, pre, ' +
-    'img.twemoji-img, select, option, optgroup, noscript, svg, iframe, canvas, ' +
-    '[role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], ' +
-    '[contenteditable=""], [contenteditable="plaintext-only"], [role="searchbox"]';
-
+  // Element Filtering & Node Helpers
   function toCodePoint(unicode) {
     const codePoints = [];
     for (const char of unicode) {
@@ -169,6 +171,22 @@
     );
   }
 
+  // Reusable predicate across replaceEmojiInNode, parseNode, collectTargets, and TreeWalker
+  function isSkippedElement(el, checkAncestors = false) {
+    if (el.isContentEditable) return true;
+    // closest() matches the element and its ancestors, covering nested nodes in excluded blocks
+    const selectorCheck = checkAncestors ? el.closest : el.matches;
+    return Boolean(selectorCheck?.call(el, EXCLUDED_SELECTOR));
+  }
+
+  /**
+   * Replaces supported emoji sequences in a connected Text node with local
+   * Twemoji `<img>` elements via a DocumentFragment.
+   *
+   * Re-checks parent validity and exclusions before mutating the DOM in case
+   * the node moved into an editable or excluded container while emoji data
+   * was loading asynchronously.
+   */
   function replaceEmojiInNode(textNode) {
     if (!textNode || !textNode.isConnected) return;
 
@@ -177,10 +195,7 @@
 
     // Re-check exclusions: the node may have moved into an editable area
     // or code/pre block while the async emoji data was loading.
-    if (
-      parent.isContentEditable ||
-      (parent.closest && parent.closest(EXCLUDED_SELECTOR))
-    ) {
+    if (isSkippedElement(parent, true)) {
       return;
     }
 
@@ -238,6 +253,7 @@
   // WeakSet to track nodes already scheduled for replacement
   const pendingNodes = new WeakSet();
 
+  // DOM Traversal & Batching
   function parseNode(rootNode) {
     if (!rootNode?.isConnected || !isContextValid()) return;
 
@@ -252,8 +268,7 @@
     // editable field or excluded element (such as <code> or <pre>).
     if (
       rootNode.nodeType === Node.ELEMENT_NODE &&
-      (rootNode.isContentEditable ||
-        (rootNode.closest && rootNode.closest(EXCLUDED_SELECTOR)))
+      isSkippedElement(rootNode, true)
     ) {
       return;
     }
@@ -262,32 +277,31 @@
     if (
       rootNode !== document.documentElement &&
       rootNode !== document.body &&
+      rootNode.childElementCount <= 2 &&
       !EMOJI_TEST.test(rootNode.textContent || "")
     ) {
       return;
     }
 
-    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
+    // Prune excluded subtrees and collect stylable text nodes containing emoji
+    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          /*
+           * Skip injected Twemoji images, editable fields, and excluded tags
+           * (such as <code>, <pre>, or form controls) via matches().
+           *
+           * Returning FILTER_REJECT on an element prunes its entire descendant
+           * subtree, so nested children don't need to be checked individually.
+           */
+          return isSkippedElement(node)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_SKIP;
+        }
         const parent = node.parentElement;
-        if (typeof parent?.style?.setProperty !== "function") return NodeFilter.FILTER_REJECT;
+        const isStylable = typeof parent?.style?.setProperty === "function";
 
-        // Skip elements we've already processed
-        if (parent.tagName?.toUpperCase() === "IMG" || parent.dataset?.twemojiImg) {
-          return NodeFilter.FILTER_REJECT;
-        }
-
-        // closest() checks the parent itself as well as its ancestors, so this
-        // covers script/style/textarea/input, editable areas, and any code/pre
-        // block, including nested elements inside them.
-        if (
-          parent.isContentEditable ||
-          (parent.closest && parent.closest(EXCLUDED_SELECTOR))
-        ) {
-          return NodeFilter.FILTER_REJECT;
-        }
-
-        return EMOJI_TEST.test(node.nodeValue)
+        return isStylable && EMOJI_TEST.test(node.nodeValue)
           ? NodeFilter.FILTER_ACCEPT
           : NodeFilter.FILTER_SKIP;
       },
@@ -341,16 +355,12 @@
            * Skip injected Twemoji images, editable fields, and excluded tags
            * (such as <code>, <pre>, or form controls) via matches().
            */
-          if (
-            node.isContentEditable ||
-            (node.matches && node.matches(EXCLUDED_SELECTOR))
-          ) {
-            continue;
-          }
+          if (isSkippedElement(node)) continue;
           addTarget(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
-          node.parentNode?.isConnected
+          node.parentNode?.isConnected &&
+          !isSkippedElement(node.parentNode)
         ) {
           addTarget(node.parentNode);
         }
@@ -381,6 +391,7 @@
     }
   }
 
+  // Observer & Page Lifecycle
   function start() {
     if (!isContextValid()) return;
 
