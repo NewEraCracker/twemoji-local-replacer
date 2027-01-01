@@ -317,9 +317,9 @@
     if (!rootNode?.isConnected || !isContextValid()) return;
 
     // TreeWalker only traverses descendants, so normalize a direct Text node
-    // to its parent element so it isn't skipped.
+    // to its parent Element (skipping non-Element containers like ShadowRoot).
     if (rootNode.nodeType === Node.TEXT_NODE) {
-      rootNode = rootNode.parentNode;
+      rootNode = rootNode.parentElement;
       if (!rootNode) return;
     }
 
@@ -412,10 +412,10 @@
           addTarget(node);
         } else if (
           node.nodeType === Node.TEXT_NODE &&
-          node.parentNode?.isConnected &&
-          !isSkippedElement(node.parentNode)
+          node.parentElement?.isConnected &&
+          !isSkippedElement(node.parentElement)
         ) {
-          addTarget(node.parentNode);
+          addTarget(node.parentElement);
         }
       }
     }
