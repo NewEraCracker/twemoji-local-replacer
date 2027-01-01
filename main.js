@@ -173,7 +173,7 @@
 
   // Reusable predicate across replaceEmojiInNode, parseNode, collectTargets, and TreeWalker
   function isSkippedElement(el, checkAncestors = false) {
-    if (el.isContentEditable) return true;
+    if (el.isContentEditable || el.tagName?.toUpperCase() === "IMG" || el.dataset?.twemojiImg) return true;
     // closest() matches the element and its ancestors, covering nested nodes in excluded blocks
     const selectorCheck = checkAncestors ? el.closest : el.matches;
     return Boolean(selectorCheck?.call(el, EXCLUDED_SELECTOR));
